@@ -385,10 +385,15 @@ class FitsLab(tk.Tk if tk else object):
         self.aggiorna_info()
         self.after(100, self._dopo_costruzione)
 
-    def _dopo_costruzione(self):
+    def _dopo_costruzione(self, tentativi=20):
         try:
-            self.pw.sashpos(0, int(self.winfo_width() * 0.68))
-        except tk.TclError:
+            w = self.winfo_width()
+            if w < 800 and tentativi > 0:
+                self.after(150, lambda: self._dopo_costruzione(tentativi - 1))
+                return
+            if str(self.pannello) in [str(p) for p in self.pw.panes()]:
+                self.pw.sashpos(0, int(w * float(self.imp.get("divisore", 0.70))))
+        except (tk.TclError, ValueError):
             pass
         if self.a0 is not None:
             self.mostra_originale()
@@ -720,6 +725,8 @@ class FitsLab(tk.Tk if tk else object):
         def fatto(r):
             self.a0, self.q_orig = r
             self.geom0 = O.Geometria(z[0], z[2], f, 1)
+            piano = self.a0 if self.a0.ndim == 2 else self.a0[..., 0]
+            self.riquadro0 = O.riquadro_dati(piano)
             self.meta = s.meta()
             self.cache = []
             self.anteprima = None
@@ -819,11 +826,12 @@ class FitsLab(tk.Tk if tk else object):
             return
         w = max(50, self.cv_sx.winfo_width())
         h = max(50, self.cv_sx.winfo_height())
-        ny, nx = self.a0.shape[:2]
+        ry0, ry1, rx0, rx1 = getattr(self, "riquadro0", None) or (0, self.a0.shape[0], 0, self.a0.shape[1])
+        ny, nx = ry1 - ry0, rx1 - rx0
         s = self.geom0.s
         self.vista["zoom"] = min(w / (nx * s), h / (ny * s)) * 0.98
-        x0, y0 = self.geom0.orig_da_arr(-0.5, -0.5)
-        x1, y1 = self.geom0.orig_da_arr(nx - 0.5, ny - 0.5)
+        x0, y0 = self.geom0.orig_da_arr(rx0 - 0.5, ry0 - 0.5)
+        x1, y1 = self.geom0.orig_da_arr(rx1 - 0.5, ry1 - 0.5)
         self.vista["cx"], self.vista["cy"] = float(x0 + x1) / 2, float(y0 + y1) / 2
         self.disegna()
 
@@ -861,10 +869,11 @@ class FitsLab(tk.Tk if tk else object):
         except tk.TclError:
             return
         cv.delete("img")
+        cv.delete("vuoto")
         if v.immagine is None or w < 5 or h < 5:
             if self.a0 is None and v is self.v_sx:
-                cv.delete("all")
-                cv.create_text(w / 2, h / 2, text=self.t("no_file"), fill="#bbb", font=self.font(2))
+                cv.create_text(w / 2, h / 2, text=self.t("no_file"), fill="#bbb", font=self.font(2), tags="vuoto",
+                               width=max(100, w - 40), justify="center")
             return
         g = v.geom
         W, H = v.immagine.size
@@ -1760,6 +1769,11 @@ class FitsLab(tk.Tk if tk else object):
         self.in_thread(lavoro, fatto, testo=self.t("saving"))
 
     def esci(self):
+        try:
+            if str(self.pannello) in [str(p) for p in self.pw.panes()] and self.winfo_width() > 800:
+                self.imp["divisore"] = round(min(0.85, max(0.4, self.pw.sashpos(0) / self.winfo_width())), 3)
+        except tk.TclError:
+            pass
         C.salva_impostazioni(self.imp)
         self.destroy()
 
@@ -2145,6 +2159,8 @@ def diagnostica():
               f"({', '.join(o['nome'] for o in ogg[:5])})")
         for e in errori:
             print("   ", e)
+        nomi = [o["nome"] for o in ogg]
+        print(f"[{'ok' if 'M 51' in nomi[:3] else 'ERRORE'}] M 51 tra i primi tre nomi: {', '.join(nomi[:3])}")
         try:
             ra, de = C.risolvi_nome("M 51")
             print(f"[ok] NED ObjectLookup: M 51 = {ra:.4f} {de:+.4f}")

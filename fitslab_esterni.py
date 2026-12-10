@@ -131,10 +131,21 @@ class OperazioneEsterna(O.Operazione):
             _CACHE.move_to_end(chiave)
             ctx.note.append(f"{st.nome} {st.versione_installata()}")
             return _CACHE[chiave].copy()
-        nan = ~np.isfinite(a)
-        if nan.all():
+        nan_tutto = ~np.isfinite(a)
+        if nan_tutto.all():
             return a
+        # solo il rettangolo che contiene dati (+ margine): i drizzle HST/JWST hanno spesso
+        # grandi bordi vuoti che, riempiti, confondono i modelli AI e rallentano
+        piano = nan_tutto if a.ndim == 2 else nan_tutto.all(axis=2)
+        y0, y1, x0, x1 = O.riquadro_dati(np.where(piano, np.nan, 0.0))
+        m = 16
+        y0, x0 = max(0, y0 - m), max(0, x0 - m)
+        y1, x1 = min(a.shape[0], y1 + m), min(a.shape[1], x1 + m)
+        intero = a
+        a = np.ascontiguousarray(a[y0:y1, x0:x1])
+        nan = ~np.isfinite(a)
         pieno = np.where(nan, np.nanmedian(a), a).astype(DTYPE)
+        controllo = S.cartella_base() / f"last_{self.id}"
         with tempfile.TemporaryDirectory(prefix="fitslab_ext_") as tmp:
             ingresso = Path(tmp) / "input.fits"
             uscita = Path(tmp) / "output.fits"
@@ -149,7 +160,14 @@ class OperazioneEsterna(O.Operazione):
                             ctx.progresso(float(f) / (100.0 if float(f) > 1 else 1.0))
                     except (ValueError, TypeError):
                         pass
-            st.esegui(args, timeout=7200, riga=riga, cwd=tmp)
+            righe = []
+            def registra(r):
+                righe.append(r)
+                riga(r)
+            try:
+                st.esegui(args, timeout=7200, riga=registra, cwd=tmp)
+            finally:
+                _salva_controllo(controllo, tmp, args, righe, (y0, y1, x0, x1), intero.shape)
             percorso = self.file_uscita(Path(tmp), uscita)
             out = _leggi(percorso, a.shape)
         out = _stesso_verso(out, pieno)
@@ -157,6 +175,10 @@ class OperazioneEsterna(O.Operazione):
             out = _stessa_scala(out, pieno)
         out = out.astype(DTYPE)
         out[nan] = np.nan
+        _scrivi_statistiche(controllo, pieno, out)
+        completo = np.full(intero.shape, np.nan, dtype=DTYPE)
+        completo[y0:y1, x0:x1] = out
+        out = completo
         _CACHE[chiave] = out.copy()
         while len(_CACHE) > _MAX_CACHE:
             _CACHE.popitem(last=False)
@@ -248,6 +270,39 @@ class GraXpertRumore(OperazioneEsterna):
 
     def file_uscita(self, cartella, uscita):
         return _trova_uscita(cartella, uscita)
+
+
+def _salva_controllo(cartella, tmp, args, righe, riquadro, forma):
+    """Copia ingresso, uscita e messaggi dell'ultima esecuzione in
+    ~/.local/share/fitslab/strumenti/last_<operazione>/ (per capire i problemi)."""
+    import shutil
+    try:
+        if cartella.exists():
+            shutil.rmtree(cartella)
+        cartella.mkdir(parents=True)
+        for p in Path(tmp).iterdir():
+            if p.is_file() and p.suffix.lower() in (".fits", ".fit", ".fts", ".tif", ".tiff", ".png", ".txt", ".log"):
+                shutil.copy2(p, cartella / p.name)
+        (cartella / "command.txt").write_text(
+            "command: " + " ".join(str(x) for x in args) + f"\nzone y0,y1,x0,x1 = {riquadro} of image {forma}\n\n"
+            + "\n".join(righe), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _scrivi_statistiche(cartella, inp, out):
+    try:
+        def st(x):
+            v = x[np.isfinite(x)]
+            if v.size == 0:
+                return "all NaN"
+            p = np.percentile(v, [0.5, 50, 99.5])
+            return (f"finite {v.size}/{x.size}, min {v.min():.5g}, p0.5 {p[0]:.5g}, median {p[1]:.5g}, "
+                    f"p99.5 {p[2]:.5g}, max {v.max():.5g}")
+        with open(cartella / "command.txt", "a", encoding="utf-8") as f:
+            f.write(f"\n\ninput  (sent):     {st(inp)}\noutput (read back, after checks): {st(out)}\n")
+    except OSError:
+        pass
 
 
 def _trova_uscita(cartella, uscita):

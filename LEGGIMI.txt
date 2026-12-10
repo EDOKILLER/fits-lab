@@ -1,4 +1,4 @@
-FITS LAB 1.1 - laboratorio interattivo per i FITS di tutti i telescopi
+FITS LAB 1.2 - laboratorio interattivo per i FITS di tutti i telescopi
 © 2026 Edoardo Battistel
 =======================================================================
 
@@ -10,7 +10,7 @@ modificare, spegnere, spostare o eliminare in qualsiasi momento, e il file origi
 non viene mai toccato.
 
 INSTALLAZIONE (Ubuntu)
-    cd ~/Claude/Astropy/programma_fitslab/versione_1.1
+    cd ~/Claude/Astropy/programma_fitslab/versione_1.2
     bash crea_eseguibile_ubuntu.sh
 Lo script prova il programma (autotest), crea l'eseguibile, lo riprova, lo installa
 in ~/.local/bin/FITSLab e mette l'icona (beuta con la nebulosa) nel menu e sulla
@@ -90,6 +90,14 @@ NOVITÀ 1.1 - STRUMENTI ESTERNI GRATUITI (menu Strumenti → Strumenti esterni�
   (si può spegnere dal menu Strumenti).
 - Oggetti nel campo: prima i nomi di catalogo veri (M 51, NGC 5195), non più le regioni
   interne come «NGC 5194:[CCM69] 095».
+
+NOVITÀ 1.2
+- Immagini più grandi: il pannello dei controlli occupa circa il 30 % della finestra (si sposta
+  trascinando il divisore; la posizione viene ricordata). «Adatta» inquadra solo la zona che
+  contiene dati (utile con i drizzle Hubble/JWST, che hanno grandi bordi vuoti).
+- Strumenti esterni: ricevono solo il rettangolo con i dati; dopo ogni esecuzione ingresso,
+  uscita e messaggi restano in ~/.local/share/fitslab/strumenti/last_<operazione>/ (command.txt).
+- Oggetti nel campo: anche una ricerca SIMBAD dei soli oggetti molto studiati (M 51 in testa).
 
 PROSSIME VERSIONI (piano)
 1.2 Cosmic Clarity, stacking · 1.3 colore

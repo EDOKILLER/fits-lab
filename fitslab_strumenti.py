@@ -38,7 +38,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-USER_AGENT = "FITSLab/1.1 (Python)"
+USER_AGENT = "FITSLab/1.2 (Python)"
 TIMEOUT = 60
 
 URL_STARNET = "https://starnetastro.com/cli-tools/latest.json"

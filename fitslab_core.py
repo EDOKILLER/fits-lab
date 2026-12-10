@@ -37,7 +37,7 @@ from fitslab_operazioni import DTYPE, Geometria, Contesto
 import fitslab_esterni  # noqa: F401  (registra StarNet2 e GraXpert tra le operazioni)
 
 NOME = "FITS Lab"
-VERSIONE = "1.1"
+VERSIONE = "1.2"
 AUTORE = "Edoardo Battistel"
 ANNO = "2026"
 COPYRIGHT = f"© {ANNO} {AUTORE}"
@@ -972,6 +972,13 @@ def oggetti_nel_campo(w, shape, timeout=60, massimo=60):
             ned = fn.result()
         except Exception as e:
             ned, _ = [], errori.append(f"NED: {e}")
+    try:
+        famosi = oggetti_famosi(w, shape, timeout)
+    except Exception as e:
+        famosi = []
+        errori.append(f"SIMBAD (famous objects): {e}")
+    if famosi:
+        sim = M.unisci_oggetti(famosi, sim, 5.0) if sim else famosi
     tutti = M.unisci_oggetti(sim, ned, 2.0, prendi_z=True) if sim else ned
     if not tutti:
         try:
@@ -979,6 +986,47 @@ def oggetti_nel_campo(w, shape, timeout=60, massimo=60):
         except Exception as e:
             errori.append(f"OpenNGC: {e}")
     return ordina_oggetti(tutti)[:massimo], errori
+
+
+def oggetti_famosi(w, shape, timeout=60, minimo_articoli=40):
+    """Solo gli oggetti molto studiati del campo (M 51, NGC 5195...). Serve perché lo
+    specchio SIMBAD di Harvard accetta solo la domanda semplice senza ORDER BY: nei campi
+    affollati le prime 3000 righe possono non contenere l'oggetto principale."""
+    import requests
+    M = _M()
+    ny, nx = shape
+    ra0, de0, raggio = M._campo(w, shape)
+    q = ("SELECT TOP 500 oid, main_id, ra, dec, otype, nbref FROM basic "
+         f"WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra0:.6f}, {de0:.6f}, {raggio:.5f})) = 1 "
+         f"AND nbref >= {int(minimo_articoli)}")
+    s = requests.Session()
+    s.headers["User-Agent"] = f"FITSLab/{VERSIONE} (Python)"
+    s.request = M._con_timeout(s.request, timeout)
+    righe, errori = None, []
+    for url in M.URL_SIMBAD_TAP:
+        try:
+            righe = M._tap_righe(url, q, s, 500)
+            break
+        except Exception as e:
+            errori.append(f"{url.split('/')[2]}: {e}")
+    if righe is None:
+        raise ConnectionError("; ".join(errori))
+    out = []
+    for r in righe:
+        try:
+            ra, de = float(r["ra"]), float(r["dec"])
+            nb = int(float(r.get("nbref") or 0))
+        except (TypeError, ValueError, KeyError):
+            continue
+        x, y = (float(np.ravel(v)[0]) for v in M.radec_a_pix(w, ra, de))
+        if not (0 <= x < nx and 0 <= y < ny):
+            continue
+        nome = re.sub(r"^NAME\s+", "", re.sub(r"\s+", " ", str(r["main_id"]).strip()))
+        out.append(dict(nome=nome, nome_simbad=nome, altri_nomi="", ra=ra, dec=de, x=x, y=y,
+                        tipo=str(r.get("otype", "")).strip(), riferimenti=nb, catalogo=bool(_CATALOGO.match(nome)),
+                        magnitudine=None, fonte="SIMBAD"))
+    out.sort(key=lambda o: -o["riferimenti"])
+    return out
 
 
 _CATALOGO = re.compile(r"^(M|NGC|IC|UGC|PGC|Sh\s?2-|Abell|Arp|Mrk|Cl|Collinder|Melotte|Barnard|B|LDN|vdB|RCW|Gum)"
