@@ -1,4 +1,4 @@
-FITS LAB 1.6 - laboratorio interattivo per i FITS di tutti i telescopi
+FITS LAB 1.7 - laboratorio interattivo per i FITS di tutti i telescopi
 © 2026 Edoardo Battistel
 =======================================================================
 
@@ -10,7 +10,7 @@ modificare, spegnere, spostare o eliminare in qualsiasi momento, e il file origi
 non viene mai toccato.
 
 INSTALLAZIONE (Ubuntu)
-    cd ~/Claude/Astropy/programma_fitslab/versione_1.6
+    cd ~/Claude/Astropy/programma_fitslab/versione_1.7
     bash crea_eseguibile_ubuntu.sh
 Lo script prova il programma (autotest), crea l'eseguibile, lo riprova, lo installa
 in ~/.local/bin/FITSLab e mette l'icona (beuta con la nebulosa) nel menu e sulla
@@ -90,11 +90,16 @@ NOVITÀ 1.1 - STRUMENTI ESTERNI GRATUITI (menu Strumenti → Strumenti esterni�
 - Oggetti nel campo: prima i nomi di catalogo veri (M 51, NGC 5195), non più le regioni
   interne come «NGC 5194:[CCM69] 095».
 
+NOVITÀ 1.7
+- Corretti i due errori dell'autotest della 1.6: la deconvoluzione aggiungeva ~3 % di flusso
+  (lo smorzamento non conserva il flusso: ora la differenza su scala grande viene tolta) e il
+  controllo «solo strumenti gratuiti» usava un nome ridefinito nell'autotest.
+
 NOVITÀ 1.6
 - Nuova operazione «Deconvoluzione (nitidezza)» (famiglia Scienza): Richardson-Lucy con la PSF
   misurata sulle stelle dell'immagine, oppure gaussiana o Moffat con FWHM a scelta; smorzamento
   sul rumore, protezione dagli aloni scuri, solo dove c'è segnale. Conserva il flusso (prova:
-  FWHM 5,3 -> 3,2 px, flusso x1,005, rumore del fondo invariato). Nel FITS scientifico: FLABDCV.
+  FWHM 5,3 -> 3,2 px, flusso x1,000 anche su scala locale, rumore del fondo invariato). Nel FITS scientifico: FLABDCV.
 - Tolto Seti Astro Suite Pro: i modelli di Cosmic Clarity hanno una licenza proprietaria ristretta.
   Regola: solo strumenti e modelli gratuiti (licenza libera o freeware). La cartella
   ~/.local/share/fitslab/strumenti/saspro si può cancellare.

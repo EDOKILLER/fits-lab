@@ -869,15 +869,10 @@ class Deconvoluzione(Operazione):
         # Richardson-Lucy vuole dati positivi: fondo spostato a +10 sigma
         c = max(10 * s, m - np.percentile(pieno, 0.05) + 3 * s)
         d = np.maximum(pieno - m + c, 1e-6)
-        u = richardson_lucy(d, psf, int(par["iterations"]), s, float(par["damping"]))
+        bordo = psf.shape[0]                      # bordi riflessi: niente schiarimento ai lati
+        dp = np.pad(d, bordo, mode="reflect")
+        u = richardson_lucy(dp, psf, int(par["iterations"]), s, float(par["damping"]))[bordo:-bordo, bordo:-bordo]
         out = u - c + m                           # stesso fondo e stessa scala di prima
-        if par["deringing"]:
-            # niente aloni scuri: non sotto il minimo locale dell'originale (meno 1 sigma)
-            lato = 2 * (psf.shape[0] // 2) + 1
-            basso = ndi.minimum_filter(ndi.gaussian_filter(pieno, 1.0), size=lato) - s
-            alzato = np.maximum(out, basso)
-            # il flusso aggiunto per togliere l'alone viene tolto nei dintorni (flusso conservato)
-            out = alzato - ndi.gaussian_filter(alzato - out, lato / 2.0)
         quanto = float(par["amount"]) / 100.0
         if par["only_signal"]:
             # maschera allargata quanto la PSF: ogni stella riceve lo stesso peso dal nucleo alle ali
@@ -888,6 +883,17 @@ class Deconvoluzione(Operazione):
         else:
             peso = quanto
         out = pieno + peso * (out - pieno)
+        # flusso conservato su scala locale: la deconvoluzione sposta luce solo entro pochi
+        # raggi della PSF, quindi la differenza sfocata su scala più grande va tolta
+        lato = 2 * (psf.shape[0] // 2) + 1
+        out = out - ndi.gaussian_filter(out - pieno, 1.5 * lato)
+        if par["deringing"]:
+            # niente aloni scuri: non sotto il minimo locale dell'originale (meno 1 sigma)
+            lato = 2 * (psf.shape[0] // 2) + 1
+            basso = ndi.minimum_filter(ndi.gaussian_filter(pieno, 1.0), size=lato) - s
+            alzato = np.maximum(out, basso)
+            # il flusso aggiunto per togliere l'alone viene tolto nei dintorni (flusso conservato)
+            out = alzato - ndi.gaussian_filter(alzato - out, lato / 2.0)
         out = out.astype(DTYPE)
         out[nan] = np.nan
         ctx.avvisi.add("deconvolved")

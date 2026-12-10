@@ -2054,7 +2054,7 @@ def autotest():
         fl = np.nansum(dc - m0) / np.nansum(a - m0)
         v(f1.get("n", 0) > 0 and f1["fwhm_px"] < 0.9 * f0["fwhm_px"] and abs(fl - 1) < 0.03,
           f"deconvoluzione: FWHM {f0.get('fwhm_px', 0):.2f} -> {f1.get('fwhm_px', 0):.2f} px, flusso x{fl:.3f}")
-        v("saspro" not in S.STRUMENTI, "solo strumenti gratuiti (niente Seti Astro Suite Pro)")
+        v("saspro" not in sys.modules["fitslab_strumenti"].STRUMENTI, "solo strumenti gratuiti (niente Seti Astro Suite Pro)")
         # --- radio 4D e cubo
         h4 = fits.Header()
         w4 = WCS(naxis=4)
