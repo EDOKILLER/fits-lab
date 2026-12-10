@@ -1,0 +1,3 @@
+FITS Lab 1.0 - diagnostica di rete
+[ok] oggetti nel campo di M 51: 60 in 9.6 s (NGC 5194:[CCM69] 095, NGC 5194:[CCM69] 051A, NGC 5194:[CCM69] 002, NGC 5194:[CCM69] 038, NGC 5194:[CCM69] 021)
+[ok] NED ObjectLookup: M 51 = 202.4842 +47.2306
