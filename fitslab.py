@@ -458,6 +458,31 @@ class FitsLab(tk.Tk if tk else object):
         m.add_cascade(label=self.t("menu_help"), menu=ma)
         self.config(menu=m)
 
+    def _mostra_parametri(self):
+        """Fa scorrere l'area fino ai parametri dell'operazione scelta."""
+        try:
+            self.update_idletasks()
+            tot = max(1, self.fr_tutto.winfo_height())
+            self.cv_par.yview_moveto(max(0.0, (self.fr_par.winfo_y() - 8) / tot))
+        except (tk.TclError, TypeError):
+            pass
+
+    def _disponi_pulsanti(self, larghezza):
+        if larghezza < 50 or getattr(self, "_larg_pulsanti", None) == larghezza:
+            return
+        self._larg_pulsanti = larghezza
+        f = tkfont.nametofont("TkDefaultFont")
+        piu_lungo = max((f.measure(b.cget("text")) for _, g in self._pulsanti_op for b in g), default=100)
+        colonne = 2 if piu_lungo + 40 <= (larghezza - 20) / 2 else (2 if larghezza > 520 else 1)
+        larg_col = (larghezza - 20) / colonne
+        for lf, gruppo in self._pulsanti_op:
+            for i, b in enumerate(gruppo):
+                b.grid_forget()
+                b.configure(wraplength=max(60, int(larg_col - 24)))
+                b.grid(row=i // colonne, column=i % colonne, sticky="nsew", padx=2, pady=2)
+            for c in range(2):
+                lf.columnconfigure(c, weight=1 if c < colonne else 0, uniform="op" if c < colonne else "")
+
     def _disponi(self):
         for w in (self.cont_pannello, self.maniglia, self._immagini):
             w.pack_forget()
@@ -510,30 +535,45 @@ class FitsLab(tk.Tk if tk else object):
         self.pannello.add(self.tab_op, text=self.t("tab_ops"))
         self.pannello.add(self.tab_passi, text=self.t("tab_steps"))
         self.pannello.add(self.tab_q, text=self.t("tab_quality"))
-        # operazioni
-        for fam, ids in O.ORDINE_MENU:
-            lf = ttk.LabelFrame(self.tab_op, text=self.t(f"fam_{fam}"), padding=4)
-            lf.pack(fill="x", pady=(0, 6))
-            for i, op_id in enumerate(ids):
-                b = ttk.Button(lf, text=self.t(f"op_{op_id}"), style="Op.TButton",
-                               command=lambda o=op_id: self.scegli_op(o))
-                b.grid(row=i // 2, column=i % 2, sticky="ew", padx=2, pady=2)
-            lf.columnconfigure(0, weight=1)
-            lf.columnconfigure(1, weight=1)
+        # operazioni: pulsanti e parametri nella STESSA area che scorre, con una barra larga
         contenitore = ttk.Frame(self.tab_op)
         contenitore.pack(fill="both", expand=True)
         self.cv_par = tk.Canvas(contenitore, highlightthickness=0)
-        sb = ttk.Scrollbar(contenitore, orient="vertical", command=self.cv_par.yview)
-        self.fr_par = ttk.Frame(self.cv_par)
-        self.fr_par.bind("<Configure>", lambda e: self.cv_par.configure(scrollregion=self.cv_par.bbox("all")))
-        self._fin_par = self.cv_par.create_window((0, 0), window=self.fr_par, anchor="nw")
+        sb = tk.Scrollbar(contenitore, orient="vertical", command=self.cv_par.yview,
+                          width=max(14, int(16 * self.scala)), bg="#7f97a6", activebackground="#4f6f86",
+                          troughcolor="#d8dde2", relief="flat", elementborderwidth=1)
+        self.fr_tutto = ttk.Frame(self.cv_par)
+        self.fr_tutto.bind("<Configure>", lambda e: self.cv_par.configure(scrollregion=self.cv_par.bbox("all")))
+        self._fin_par = self.cv_par.create_window((0, 0), window=self.fr_tutto, anchor="nw")
         self.cv_par.bind("<Configure>", lambda e: self.cv_par.itemconfigure(self._fin_par, width=e.width))
         self.cv_par.configure(yscrollcommand=sb.set)
-        self.cv_par.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        for w in (self.cv_par, self.fr_par):
-            w.bind("<Button-4>", lambda e: self.cv_par.yview_scroll(-2, "units"))
-            w.bind("<Button-5>", lambda e: self.cv_par.yview_scroll(2, "units"))
+        self.cv_par.pack(side="left", fill="both", expand=True, padx=(0, 4))
+        # rotella del mouse ovunque sopra l'area
+        def scorri(e, verso=None):
+            if verso is None:
+                verso = -1 if e.delta > 0 else 1
+            self.cv_par.yview_scroll(verso * 3, "units")
+        self.cv_par.bind("<Enter>", lambda e: (self.bind_all("<Button-4>", lambda ev: scorri(ev, -1)),
+                                               self.bind_all("<Button-5>", lambda ev: scorri(ev, 1)),
+                                               self.bind_all("<MouseWheel>", scorri)))
+        self.cv_par.bind("<Leave>", lambda e: (self.unbind_all("<Button-4>"), self.unbind_all("<Button-5>"),
+                                               self.unbind_all("<MouseWheel>")))
+        self._pulsanti_op = []
+        for fam, ids in O.ORDINE_MENU:
+            lf = ttk.LabelFrame(self.fr_tutto, text=self.t(f"fam_{fam}"), padding=4)
+            lf.pack(fill="x", pady=(0, 6))
+            gruppo = []
+            for op_id in ids:
+                b = tk.Button(lf, text=self.t(f"op_{op_id}"), font=self.font(), justify="center",
+                              command=lambda o=op_id: self.scegli_op(o), relief="raised", bd=1,
+                              padx=4, pady=max(2, int(3 * self.scala)))
+                gruppo.append(b)
+            self._pulsanti_op.append((lf, gruppo))
+        self.fr_tutto.bind("<Configure>", lambda e: self._disponi_pulsanti(e.width), add="+")
+        ttk.Separator(self.fr_tutto).pack(fill="x", pady=4)
+        self.fr_par = ttk.Frame(self.fr_tutto)
+        self.fr_par.pack(fill="both", expand=True)
         pul = ttk.Frame(self.tab_op)
         pul.pack(fill="x", pady=(6, 0))
         self.btn_applica = ttk.Button(pul, text=self.t("apply"), command=self.applica)
@@ -1116,6 +1156,7 @@ class FitsLab(tk.Tk if tk else object):
                            command=lambda: self.installa_strumento(op.strumento)).pack(side="left", padx=4)
         self.btn_applica.configure(text=self.t("update_step") if modifica is not None else self.t("apply"))
         self.pannello.select(self.tab_op)
+        self.after(80, self._mostra_parametri)
         self.after(30, self._disegna_istogramma)
         self.programma_anteprima(subito=True)
         self.disegna()

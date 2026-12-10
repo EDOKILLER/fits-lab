@@ -1,7 +1,7 @@
-FITS Lab 1.3 - diagnostica di rete
-[ok] oggetti nel campo di M 51: 60 in 7.5 s (M 51, CCM 57, CCM 84A, CCM 37A, CCM 45)
+FITS Lab 1.4 - diagnostica di rete
+[ok] oggetti nel campo di M 51: 60 in 8.1 s (M 51, CCM 57, CCM 84A, CCM 37A, CCM 45)
 [ok] M 51 tra i primi tre nomi: M 51, CCM 57, CCM 84A
 [ok] NED ObjectLookup: M 51 = 202.4842 +47.2306
 [ok] StarNet2: ultima versione 2.6.2-0242 (0.5 s) -> starnet2_linux_2.6.2-0242_ORT_x64_cli.zip SHA-256 066a7683f032…
-[ok] GraXpert: ultima versione 3.0.2 (0.5 s) -> graxpert-linux-amd64.zip 
+[ok] GraXpert: ultima versione 3.0.2 (0.4 s) -> graxpert-linux-amd64.zip 
 [ok] Seti Astro Suite Pro (Cosmic Clarity): ultima versione 1.24.3 (0.1 s) -> setiastrosuitepro 
