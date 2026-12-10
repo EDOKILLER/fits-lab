@@ -1,4 +1,4 @@
-FITS LAB 1.4 - laboratorio interattivo per i FITS di tutti i telescopi
+FITS LAB 1.5 - laboratorio interattivo per i FITS di tutti i telescopi
 © 2026 Edoardo Battistel
 =======================================================================
 
@@ -10,7 +10,7 @@ modificare, spegnere, spostare o eliminare in qualsiasi momento, e il file origi
 non viene mai toccato.
 
 INSTALLAZIONE (Ubuntu)
-    cd ~/Claude/Astropy/programma_fitslab/versione_1.4
+    cd ~/Claude/Astropy/programma_fitslab/versione_1.5
     bash crea_eseguibile_ubuntu.sh
 Lo script prova il programma (autotest), crea l'eseguibile, lo riprova, lo installa
 in ~/.local/bin/FITSLab e mette l'icona (beuta con la nebulosa) nel menu e sulla
@@ -90,6 +90,10 @@ NOVITÀ 1.1 - STRUMENTI ESTERNI GRATUITI (menu Strumenti → Strumenti esterni�
   (si può spegnere dal menu Strumenti).
 - Oggetti nel campo: prima i nomi di catalogo veri (M 51, NGC 5195), non più le regioni
   interne come «NGC 5194:[CCM69] 095».
+
+NOVITÀ 1.5
+- Caselle di spunta e pallini di scelta disegnati dal programma, grandi quanto il testo
+  (quelli del tema di Tk erano di pochi pixel).
 
 NOVITÀ 1.4
 - Scheda «Operazioni»: pulsanti e parametri scorrono insieme con una barra larga e ben visibile

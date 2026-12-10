@@ -1,4 +1,4 @@
-FITS Lab 1.4 - autotest  ((C) 2026 Edoardo Battistel)
+FITS Lab 1.5 - autotest  ((C) 2026 Edoardo Battistel)
 Python 3.14.4, numpy 2.5.4
 astropy 8.0.2
 [ok] missione/filtro/lunghezza: JWST F200W 2.00 µm
@@ -6,7 +6,7 @@ astropy 8.0.2
 [ok] bordo a zero -> NaN
 [ok] WCS dopo zona/riduzione/ritaglio/binning (con SIP): errore massimo 0.00e+00 pixel
      forma finale (121, 150), geometria {'oy': 76.0, 'ox': 100.0, 's': 4.0, 'sn': 3.0}
-[ok] uscite scritte (8) in 3.4 s: prova_jwst_f200w_science.fits, prova_jwst_f200w_aesthetic.fits, prova_jwst_f200w_aesthetic.png, prova_jwst_f200w_aesthetic.tif, prova_jwst_f200w_aesthetic.jpg, prova_jwst_f200w_aesthetic_forum.jpg, prova_jwst_f200w_recipe.json, prova_jwst_f200w_quality.txt
+[ok] uscite scritte (8) in 3.3 s: prova_jwst_f200w_science.fits, prova_jwst_f200w_aesthetic.fits, prova_jwst_f200w_aesthetic.png, prova_jwst_f200w_aesthetic.tif, prova_jwst_f200w_aesthetic.jpg, prova_jwst_f200w_aesthetic_forum.jpg, prova_jwst_f200w_recipe.json, prova_jwst_f200w_quality.txt
 [ok] FITS scientifico: unità, filtro e avviso di riduzione del rumore conservati
 [ok] HISTORY con i passi (in inglese)
 [ok] coordinate del FITS scientifico ritagliato: errore 0.00e+00"
@@ -37,7 +37,7 @@ astropy 8.0.2
 [ok] GraXpert: file scelto per linux-x64: GraXpert-linux.zip
 [ok] estrazione dello zip con il permesso di esecuzione
 [ok] zip con percorsi pericolosi rifiutato
-[ok] starnet {}: programma eseguito, risultato riletto (0.09 s)
+[ok] starnet {}: programma eseguito, risultato riletto (0.10 s)
 [ok] starnet {'result': 'stars', 'upsample': True}: programma eseguito, risultato riletto (0.09 s)
 [ok] graxpert_bg {}: programma eseguito, risultato riletto (0.07 s)
 [ok] graxpert_denoise {'strength': 0.3}: programma eseguito, risultato riletto (0.07 s)
@@ -52,7 +52,7 @@ astropy 8.0.2
 [ok] finestra: due passi nella ricetta
 [ok] finestra: lingua inglese
 [ok] finestra: referto del risultato
-written /tmp/fitslab_test_luvdox8i/uscita_finestra/science/prova_jwst_f200w_science.fits
+written /tmp/fitslab_test_w72gwsbl/uscita_finestra/science/prova_jwst_f200w_science.fits
 [ok] finestra: salvataggio
 [ok] finestra: niente anteprima automatica per i programmi lenti
 [ok] finestra: anteprima di GraXpert a richiesta

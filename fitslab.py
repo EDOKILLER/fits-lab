@@ -163,6 +163,7 @@ class FitsLab(tk.Tk if tk else object):
         self.lavoro_id = 0
         self.prev_id = 0
         self._autotest = False
+        self._icone = (None, None)
         self._fin_strumenti = None
         self._righe_strumenti = None
         self._ultimo_controllo = {}
@@ -238,6 +239,60 @@ class FitsLab(tk.Tk if tk else object):
             st.configure("Op.TButton", padding=int(4 * self.scala))
         except tk.TclError:
             pass
+
+    # --- caselle di spunta e pallini grandi (quelli del tema di Tk sono di pochi pixel)
+    def _icone_scelta(self):
+        lato = max(16, int(round(15 * self.scala)))
+        chiave = lato
+        if self._icone[0] == chiave:
+            return self._icone[1]
+        from PIL import Image, ImageDraw, ImageTk
+        S = lato * 4                      # disegnate in grande e rimpicciolite: bordi lisci
+        def fai(tipo, acceso):
+            im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im)
+            m, w = S // 10, max(3, S // 12)
+            if tipo == "check":
+                d.rounded_rectangle([m, m, S - m, S - m], radius=S // 7, fill=(255, 255, 255, 255),
+                                    outline=(70, 90, 110, 255), width=w)
+                if acceso:
+                    d.rounded_rectangle([m, m, S - m, S - m], radius=S // 7, fill=(40, 110, 200, 255),
+                                        outline=(30, 80, 150, 255), width=w)
+                    d.line([(S * 0.25, S * 0.52), (S * 0.43, S * 0.70), (S * 0.76, S * 0.32)],
+                           fill=(255, 255, 255, 255), width=int(S / 9), joint="curve")
+            else:
+                d.ellipse([m, m, S - m, S - m], fill=(255, 255, 255, 255), outline=(70, 90, 110, 255), width=w)
+                if acceso:
+                    c = S * 0.28
+                    d.ellipse([c, c, S - c, S - c], fill=(40, 110, 200, 255))
+            return ImageTk.PhotoImage(im.resize((lato, lato), Image.LANCZOS))
+        icone = {(t, a): fai(t, a) for t in ("check", "radio") for a in (False, True)}
+        self._icone = (chiave, icone)
+        return icone
+
+    def _scelta_tk(self, tipo, padre, **kw):
+        icone = self._icone_scelta()
+        try:
+            sfondo = ttk.Style(self).lookup("TFrame", "background") or self.cget("background")
+        except tk.TclError:
+            sfondo = None
+        classe = tk.Checkbutton if tipo == "check" else tk.Radiobutton
+        opz = dict(image=icone[(tipo, False)], selectimage=icone[(tipo, True)], compound="left",
+                   indicatoron=False, relief="flat", offrelief="flat", overrelief="flat", bd=0,
+                   highlightthickness=0, padx=4, pady=2, font=self.font(), anchor="w")
+        if sfondo:
+            opz.update(bg=sfondo, activebackground=sfondo, selectcolor=sfondo)
+        opz.update(kw)
+        testo = opz.get("text")
+        if testo:
+            opz["text"] = " " + str(testo)
+        return classe(padre, **opz)
+
+    def Spunta(self, padre, **kw):
+        return self._scelta_tk("check", padre, **kw)
+
+    def Scelta(self, padre, **kw):
+        return self._scelta_tk("radio", padre, **kw)
 
     def adattabile(self, etichetta, margine=12):
         """Etichetta che va a capo seguendo la larghezza del suo contenitore."""
@@ -323,7 +378,7 @@ class FitsLab(tk.Tk if tk else object):
         ttk.Separator(barra, orient="vertical").pack(side="left", fill="y", padx=8)
         ttk.Label(barra, text=self.t("mouse")).pack(side="left")
         for v, k in (("pan", "m_pan"), ("rect", "m_rect"), ("points", "m_points")):
-            ttk.Radiobutton(barra, text=self.t(k), value=v, variable=self.mouse,
+            self.Scelta(barra, text=self.t(k), value=v, variable=self.mouse,
                             command=self._cambia_mouse).pack(side="left", padx=2)
         ttk.Separator(barra, orient="vertical").pack(side="left", fill="y", padx=8)
         ttk.Label(barra, text=self.t("red_label")).pack(side="left")
@@ -697,7 +752,7 @@ class FitsLab(tk.Tk if tk else object):
             var["b"] = tk.IntVar(value=3)
             for k, (lo, hi) in enumerate(((0.75, 1.11), (1.11, 1.64), (1.64, 2.42), (2.42, 3.82), (3.82, 4.42),
                                           (4.42, 5.01)), start=1):
-                ttk.Radiobutton(fr, text=f"D{k}  {lo}–{hi} µm", value=k, variable=var["b"]).pack(anchor="w")
+                self.Scelta(fr, text=f"D{k}  {lo}–{hi} µm", value=k, variable=var["b"]).pack(anchor="w")
             def ok():
                 ris.update(spherex_band=var["b"].get())
                 d.destroy()
@@ -707,7 +762,7 @@ class FitsLab(tk.Tk if tk else object):
             ttk.Label(fr, text=self.t("cube_text", n=n)).grid(row=0, column=0, columnspan=4, sticky="w")
             var["m"] = tk.StringVar(value="plane")
             for i, (v, k) in enumerate((("plane", "cube_plane"), ("mean", "cube_mean"), ("sum", "cube_sum")), start=1):
-                ttk.Radiobutton(fr, text=self.t(k), value=v, variable=var["m"]).grid(row=i, column=0, sticky="w")
+                self.Scelta(fr, text=self.t(k), value=v, variable=var["m"]).grid(row=i, column=0, sticky="w")
             var["p"] = tk.IntVar(value=n // 2)
             ttk.Spinbox(fr, from_=0, to=n - 1, textvariable=var["p"], width=7).grid(row=1, column=1, sticky="w")
             var["a"] = tk.IntVar(value=0)
@@ -724,8 +779,8 @@ class FitsLab(tk.Tk if tk else object):
             d.title(self.t("hp_title"))
             ttk.Label(fr, text=self.t("hp_text", n=info.get("nside"))).grid(row=0, column=0, columnspan=3, sticky="w")
             var["m"] = tk.StringVar(value="allsky")
-            ttk.Radiobutton(fr, text=self.t("hp_allsky"), value="allsky", variable=var["m"]).grid(row=1, column=0, sticky="w")
-            ttk.Radiobutton(fr, text=self.t("hp_cutout"), value="cutout", variable=var["m"]).grid(row=2, column=0, sticky="w")
+            self.Scelta(fr, text=self.t("hp_allsky"), value="allsky", variable=var["m"]).grid(row=1, column=0, sticky="w")
+            self.Scelta(fr, text=self.t("hp_cutout"), value="cutout", variable=var["m"]).grid(row=2, column=0, sticky="w")
             righe = [("hp_column", "col", info.get("columns", [""])[0], info.get("columns", [])),
                      ("hp_frame", "frame", "G", ["G", "C", "E"]),
                      ("hp_width", "width", "2400", None), ("hp_name", "name", "", None),
@@ -1137,7 +1192,7 @@ class FitsLab(tk.Tk if tk else object):
                 continue
             self._widget_parametro(p)
         if op_id == "background":
-            ttk.Checkbutton(self.fr_par, text=self.t("show_model"), variable=self.mostra_modello,
+            self.Spunta(self.fr_par, text=self.t("show_model"), variable=self.mostra_modello,
                             command=self.mostra_risultato_o_anteprima).pack(anchor="w", pady=4)
         if op_id == "stretch":
             ttk.Button(self.fr_par, text=self.t("auto_btn"), command=self._stretch_auto).pack(anchor="w", pady=4)
@@ -1231,7 +1286,7 @@ class FitsLab(tk.Tk if tk else object):
             def spunta(p=p, var=var):
                 self.par[p.id] = bool(var.get())
                 self.scegli_op(self.op, self.par, self.modifica)
-            ttk.Checkbutton(fr, text=etichetta, variable=var, command=spunta).pack(anchor="w")
+            self.Spunta(fr, text=etichetta, variable=var, command=spunta).pack(anchor="w")
         elif p.tipo == "rect":
             ttk.Label(fr, text=etichetta).pack(anchor="w")
             r = self.par[p.id]
@@ -1806,16 +1861,16 @@ class FitsLab(tk.Tk if tk else object):
             chiedi_cartella(d, self.t("save_folder"), var_c.get()) or var_c.get())).grid(row=1, column=1, padx=4)
         ttk.Label(fr, text=self.t("save_quality"), font=self.font(0, True)).grid(row=2, column=0, sticky="w", pady=(10, 0))
         var_q = tk.StringVar(value="full" if self.fattore > 1 else "work")
-        ttk.Radiobutton(fr, text=self.t("q_full"), value="full", variable=var_q).grid(row=3, column=0, sticky="w")
-        ttk.Radiobutton(fr, text=self.t("q_work"), value="work", variable=var_q).grid(row=4, column=0, sticky="w")
+        self.Scelta(fr, text=self.t("q_full"), value="full", variable=var_q).grid(row=3, column=0, sticky="w")
+        self.Scelta(fr, text=self.t("q_work"), value="work", variable=var_q).grid(row=4, column=0, sticky="w")
         ttk.Label(fr, text=self.t("formats"), font=self.font(0, True)).grid(row=5, column=0, sticky="w", pady=(10, 0))
         scelti = set(self.imp.get("formati", []))
         var_f = {}
         for i, k in enumerate(C.FORMATI):
             var_f[k] = tk.BooleanVar(value=k in scelti)
-            ttk.Checkbutton(fr, text=self.t(f"f_{k}"), variable=var_f[k]).grid(row=6 + i, column=0, sticky="w")
+            self.Spunta(fr, text=self.t(f"f_{k}"), variable=var_f[k]).grid(row=6 + i, column=0, sticky="w")
         var_firma = tk.BooleanVar(value=bool(self.imp.get("firma", True)))
-        ttk.Checkbutton(fr, text=self.t("signature"), variable=var_firma).grid(row=20, column=0, sticky="w", pady=(8, 0))
+        self.Spunta(fr, text=self.t("signature"), variable=var_firma).grid(row=20, column=0, sticky="w", pady=(8, 0))
         def salva():
             formati = [k for k, v in var_f.items() if v.get()]
             self.imp["formati"] = formati

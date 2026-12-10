@@ -37,7 +37,7 @@ from fitslab_operazioni import DTYPE, Geometria, Contesto
 import fitslab_esterni  # noqa: F401  (registra StarNet2 e GraXpert tra le operazioni)
 
 NOME = "FITS Lab"
-VERSIONE = "1.4"
+VERSIONE = "1.5"
 AUTORE = "Edoardo Battistel"
 ANNO = "2026"
 COPYRIGHT = f"© {ANNO} {AUTORE}"
