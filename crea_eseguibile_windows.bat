@@ -8,7 +8,7 @@ REM ===========================================================================
 chcp 65001 >nul
 cd /d "%~dp0"
 
-for %%f in (fitslab.py fitslab_core.py fitslab_operazioni.py fitslab_healpix.py fitslab_testi.py motore_aap.py roman_asdf.py rifinitura.py openngc_compatto.csv fitslab.png fitslab.ico) do (
+for %%f in (fitslab.py fitslab_core.py fitslab_operazioni.py fitslab_healpix.py fitslab_testi.py fitslab_strumenti.py fitslab_esterni.py motore_aap.py roman_asdf.py rifinitura.py openngc_compatto.csv fitslab.png fitslab.ico) do (
     if not exist %%f (
         echo ERRORE: manca %%f in questa cartella: %cd%
         pause
@@ -46,7 +46,7 @@ pyinstaller --noconfirm --clean --onefile --windowed --name FITSLab --icon fitsl
     --copy-metadata asdf-astropy --copy-metadata asdf-standard --copy-metadata asdf-transform-schemas ^
     --copy-metadata asdf-coordinates-schemas --copy-metadata asdf-wcs-schemas --copy-metadata gwcs --copy-metadata lz4 ^
     --hidden-import fitslab_core --hidden-import fitslab_operazioni --hidden-import fitslab_healpix ^
-    --hidden-import fitslab_testi --hidden-import motore_aap --hidden-import roman_asdf --hidden-import rifinitura ^
+    --hidden-import fitslab_testi --hidden-import fitslab_strumenti --hidden-import fitslab_esterni --hidden-import motore_aap --hidden-import roman_asdf --hidden-import rifinitura ^
     --hidden-import PIL._tkinter_finder --hidden-import PIL.ImageTk ^
     --add-data "openngc_compatto.csv;." --add-data "fitslab.png;." ^
     fitslab.py || goto errore

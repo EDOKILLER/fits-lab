@@ -34,9 +34,10 @@ import numpy as np
 
 import fitslab_operazioni as O
 from fitslab_operazioni import DTYPE, Geometria, Contesto
+import fitslab_esterni  # noqa: F401  (registra StarNet2 e GraXpert tra le operazioni)
 
 NOME = "FITS Lab"
-VERSIONE = "1.0"
+VERSIONE = "1.1"
 AUTORE = "Edoardo Battistel"
 ANNO = "2026"
 COPYRIGHT = f"© {ANNO} {AUTORE}"
@@ -977,7 +978,39 @@ def oggetti_nel_campo(w, shape, timeout=60, massimo=60):
             tutti = M.oggetti_openngc(w, shape)
         except Exception as e:
             errori.append(f"OpenNGC: {e}")
-    return tutti[:massimo], errori
+    return ordina_oggetti(tutti)[:massimo], errori
+
+
+_CATALOGO = re.compile(r"^(M|NGC|IC|UGC|PGC|Sh\s?2-|Abell|Arp|Mrk|Cl|Collinder|Melotte|Barnard|B|LDN|vdB|RCW|Gum)"
+                       r"\s*\d+[A-Za-z]?$")
+
+
+def ordina_oggetti(oggetti):
+    """Prima gli oggetti principali con un nome di catalogo vero («M 51», «NGC 5195»),
+    poi i nomi comuni, poi il resto per numero di articoli. Le sottoregioni come
+    «NGC 5194:[CCM69] 095» (regioni HII dentro M 51) non contano come catalogo."""
+    def nome_migliore(o):
+        nomi = [o.get("nome", "")] + [x.strip() for x in str(o.get("altri_nomi", "")).split(";")]
+        nomi = [re.sub(r"^NAME\s+", "", re.sub(r"\s+", " ", n)) for n in nomi if n]
+        for n in nomi:
+            if _CATALOGO.match(n):
+                return n, 0
+        for n in nomi:
+            if ":" not in n and "[" not in n and not re.search(r"\d{3,}", n):
+                return n, 1
+        return (nomi[0] if nomi else "?"), 2
+    out = []
+    for o in oggetti:
+        o = dict(o)
+        o["nome"], o["rango"] = nome_migliore(o)
+        out.append(o)
+    def articoli(o):
+        try:
+            return float(o.get("riferimenti") or o.get("nrefs") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    out.sort(key=lambda o: (o["rango"], -articoli(o)))
+    return out
 
 
 def risolvi_nome(nome, timeout=20):

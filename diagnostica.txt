@@ -1,3 +1,6 @@
-FITS Lab 1.0 - diagnostica di rete
-[ok] oggetti nel campo di M 51: 60 in 9.6 s (NGC 5194:[CCM69] 095, NGC 5194:[CCM69] 051A, NGC 5194:[CCM69] 002, NGC 5194:[CCM69] 038, NGC 5194:[CCM69] 021)
+FITS Lab 1.1 - diagnostica di rete
+[ok] oggetti nel campo di M 51: 60 in 7.6 s (CCM 57, CCM 84A, CCM 37A, CCM 45, CCM 57A)
 [ok] NED ObjectLookup: M 51 = 202.4842 +47.2306
+[ok] StarNet2: ultima versione 2.6.2-0242 (0.6 s) -> starnet2_linux_2.6.2-0242_ORT_x64_cli.zip SHA-256 066a7683f032…
+[ok] GraXpert: ultima versione 3.0.2 (0.4 s) -> graxpert-linux-amd64.zip 
+[ok] Seti Astro Suite Pro (Cosmic Clarity): ultima versione 1.24.3 (0.2 s) -> setiastrosuitepro 

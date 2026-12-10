@@ -1,4 +1,4 @@
-FITS LAB 1.0 - laboratorio interattivo per i FITS di tutti i telescopi
+FITS LAB 1.1 - laboratorio interattivo per i FITS di tutti i telescopi
 © 2026 Edoardo Battistel
 =======================================================================
 
@@ -10,7 +10,7 @@ modificare, spegnere, spostare o eliminare in qualsiasi momento, e il file origi
 non viene mai toccato.
 
 INSTALLAZIONE (Ubuntu)
-    cd ~/Claude/Astropy/programma_fitslab/versione_1.0
+    cd ~/Claude/Astropy/programma_fitslab/versione_1.1
     bash crea_eseguibile_ubuntu.sh
 Lo script prova il programma (autotest), crea l'eseguibile, lo riprova, lo installa
 in ~/.local/bin/FITSLab e mette l'icona (beuta con la nebulosa) nel menu e sulla
@@ -78,8 +78,20 @@ tasto centrale), F = adatta, F9 = mostra/nasconde il pannello, Ctrl+Z = toglie l
 passo, doppio clic su un passo = modificalo, clic su un passo = mostra il risultato
 fino a quel passo. Opzioni → Lingua (italiano/inglese), Dimensione testo (100-200 %).
 
+NOVITÀ 1.1 - STRUMENTI ESTERNI GRATUITI (menu Strumenti → Strumenti esterni…)
+- StarNet2 (toglie le stelle o tiene solo le stelle, anche sui dati lineari), GraXpert
+  (fondo e rumore con AI) e Seti Astro Suite Pro (contiene Cosmic Clarity: l'operazione
+  arriva nella 1.2). Si scaricano dai siti ufficiali all'ultima versione e si installano in
+  ~/.local/share/fitslab/strumenti, senza password; StarNet2 con controllo SHA-256.
+- Si usano come passi della ricetta (gruppo «Strumenti esterni gratuiti»). Sono lenti:
+  l'anteprima parte solo premendo «Calcola l'anteprima». Se uno strumento manca, FITS Lab
+  propone di installarlo.
+- Una volta al giorno FITS Lab controlla le versioni e aggiorna da solo quelli installati
+  (si può spegnere dal menu Strumenti).
+- Oggetti nel campo: prima i nomi di catalogo veri (M 51, NGC 5195), non più le regioni
+  interne come «NGC 5194:[CCM69] 095».
+
 PROSSIME VERSIONI (piano)
-1.1 strumenti esterni (StarNet++, GraXpert, Cosmic Clarity; passaggio di file per
-    NoiseXTerminator/StarXTerminator in PixInsight) · 1.2 stacking · 1.3 colore
+1.2 Cosmic Clarity, stacking · 1.3 colore
     (più filtri, tavolozze SHO/HOO, calibrazione con Gaia) · 1.4 analisi scientifiche ·
     1.5 separazione stelle/nebulosa, deconvoluzione · poi maschere e livelli.

@@ -104,6 +104,36 @@ IT = {
     "q_elongation": "Allungamento", "yes": "sì", "no": "no",
     "q_help": ("Buchi, pixel caldi e gradiente si correggono con «Pixel difettosi» e «Fondo». "
                "FWHM e allungamento dicono quanto sono nitide e tonde le stelle (1 = tonde)."),
+
+    # --- 1.1 strumenti esterni
+    "fam_external": "Strumenti esterni gratuiti (AI)", "menu_tools": "Strumenti",
+    "tools_window": "Strumenti esterni…", "tools_check": "Controlla gli aggiornamenti",
+    "tools_auto": "Aggiorna da solo gli strumenti (una volta al giorno)",
+    "tools_updates": "Aggiornamenti disponibili: {n} (menu Strumenti)", "tools_installed": "installato",
+    "tools_latest": "ultima versione", "tools_checking": "Controllo delle versioni degli strumenti…",
+    "tools_intro": ("Programmi gratuiti di altri autori, scaricati dai siti ufficiali all'ultima versione e "
+                    "installati nella tua cartella personale ({d}), senza password. FITS Lab li usa come passi "
+                    "della ricetta e li aggiorna da solo una volta al giorno."),
+    "tool_desc_starnet2": "toglie le stelle (o tiene solo le stelle), anche su dati lineari",
+    "tool_desc_graxpert": "fondo/gradienti e riduzione del rumore con l'intelligenza artificiale",
+    "tool_desc_saspro": ("Cosmic Clarity (nitidezza, rumore): si installa con pip (anche diversi GB); "
+                         "l'operazione arriva nella prossima versione"),
+    "tool_install": "Installa", "tool_update": "Aggiorna", "tool_reinstall": "Reinstalla", "tool_remove": "Rimuovi",
+    "tool_missing": "{n} non è installato", "tool_installing": "Installazione di {n}…",
+    "tool_done": "{n} {v} installato", "tool_failed": "Installazione di {n} non riuscita:\n{e}",
+    "tool_ask": ("{n} non è ancora installato. Lo scarico dal sito ufficiale ({s}) all'ultima versione e lo "
+                 "installo ora?\n\nLicenza: {l}"),
+    "compute_preview": "Calcola l'anteprima", "slow_preview": "Programma lento: premi «Calcola l'anteprima»",
+    "op_starnet": "StarNet2 – stelle", "op_graxpert_bg": "GraXpert – fondo AI", "op_graxpert_denoise": "GraXpert – rumore AI",
+    "opd_starnet": ("Toglie le stelle (o tiene solo le stelle) con la rete neurale StarNet2. Funziona anche sui "
+                    "dati lineari. Da qui in poi il risultato è estetico."),
+    "opd_graxpert_bg": "Toglie fondo e gradienti con il modello AI di GraXpert, senza scegliere i punti.",
+    "opd_graxpert_denoise": "Riduce il rumore con il modello AI di GraXpert (meglio sui dati lineari).",
+    "p_result": "Risultato", "p_upsample": "Ingrandimento 2× intermedio (stelle piccole)", "p_stride": "Passo (stride)",
+    "p_highlights": "Proteggi le zone brillanti", "p_correction": "Correzione", "p_smoothing": "Levigatura (0–1)",
+    "p_batch_size": "Riquadri insieme (memoria)", "p_gpu": "Usa la scheda grafica",
+    "c_starless": "immagine senza stelle", "c_stars": "solo le stelle", "c_Subtraction": "sottrazione",
+    "c_Division": "divisione",
 }
 
 EN = {
@@ -199,6 +229,35 @@ EN = {
     "q_elongation": "Elongation", "yes": "yes", "no": "no",
     "q_help": ("Holes, hot pixels and gradient are fixed with “Bad pixels” and “Background”. "
                "FWHM and elongation tell how sharp and round the stars are (1 = round)."),
+
+    "fam_external": "Free external tools (AI)", "menu_tools": "Tools",
+    "tools_window": "External tools…", "tools_check": "Check for updates",
+    "tools_auto": "Update tools automatically (once a day)",
+    "tools_updates": "Updates available: {n} (Tools menu)", "tools_installed": "installed",
+    "tools_latest": "latest version", "tools_checking": "Checking tool versions…",
+    "tools_intro": ("Free programs by other authors, downloaded at their latest version from the official sites "
+                    "and installed in your home folder ({d}), no password needed. FITS Lab uses them as recipe "
+                    "steps and updates them by itself once a day."),
+    "tool_desc_starnet2": "removes the stars (or keeps only the stars), also on linear data",
+    "tool_desc_graxpert": "background/gradients and noise reduction with artificial intelligence",
+    "tool_desc_saspro": ("Cosmic Clarity (sharpening, noise): installed with pip (can be several GB); "
+                         "the operation comes in the next version"),
+    "tool_install": "Install", "tool_update": "Update", "tool_reinstall": "Reinstall", "tool_remove": "Remove",
+    "tool_missing": "{n} is not installed", "tool_installing": "Installing {n}…",
+    "tool_done": "{n} {v} installed", "tool_failed": "Installing {n} failed:\n{e}",
+    "tool_ask": ("{n} is not installed yet. Download its latest version from the official site ({s}) and "
+                 "install it now?\n\nLicence: {l}"),
+    "compute_preview": "Compute preview", "slow_preview": "Slow program: press “Compute preview”",
+    "op_starnet": "StarNet2 – stars", "op_graxpert_bg": "GraXpert – AI background", "op_graxpert_denoise": "GraXpert – AI noise",
+    "opd_starnet": ("Removes the stars (or keeps only the stars) with the StarNet2 neural network. Works on "
+                    "linear data too. From here on the result is aesthetic."),
+    "opd_graxpert_bg": "Removes background and gradients with GraXpert's AI model, no sample points needed.",
+    "opd_graxpert_denoise": "Reduces noise with GraXpert's AI model (best on linear data).",
+    "p_result": "Result", "p_upsample": "Intermediate 2× upsampling (small stars)", "p_stride": "Stride",
+    "p_highlights": "Protect highlights", "p_correction": "Correction", "p_smoothing": "Smoothing (0–1)",
+    "p_batch_size": "Tiles at once (memory)", "p_gpu": "Use the graphics card",
+    "c_starless": "starless image", "c_stars": "stars only", "c_Subtraction": "subtraction",
+    "c_Division": "division",
 }
 
 TESTI = {"it": IT, "en": EN}

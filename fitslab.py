@@ -32,6 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fitslab_core as C
 import fitslab_operazioni as O
 import fitslab_testi as T
+import fitslab_strumenti as S
+import fitslab_esterni as E
 
 try:
     import tkinter as tk
@@ -161,6 +163,9 @@ class FitsLab(tk.Tk if tk else object):
         self.lavoro_id = 0
         self.prev_id = 0
         self._autotest = False
+        self._fin_strumenti = None
+        self._righe_strumenti = None
+        self._ultimo_controllo = {}
         self.sorgente = None
         self.zona = None
         self.fattore = 1
@@ -191,6 +196,7 @@ class FitsLab(tk.Tk if tk else object):
         self.costruisci()
         self.protocol("WM_DELETE_WINDOW", self.esci)
         self.after(50, self._leggi_coda)
+        self.after(3000, self.controllo_automatico)
         if file_iniziale:
             self.after(300, lambda: self.apri(file_iniziale))
 
@@ -427,6 +433,13 @@ class FitsLab(tk.Tk if tk else object):
         mo.add_checkbutton(label=self.t("signature"), variable=self.var_firma,
                            command=lambda: (self.imp.update(firma=self.var_firma.get()), C.salva_impostazioni(self.imp)))
         m.add_cascade(label=self.t("menu_options"), menu=mo)
+        ms = tk.Menu(m, tearoff=False)
+        ms.add_command(label=self.t("tools_window"), command=self.finestra_strumenti)
+        ms.add_command(label=self.t("tools_check"), command=lambda: self.controlla_strumenti(mostra=True))
+        self.var_agg = tk.BooleanVar(value=bool(self.imp.get("aggiorna_strumenti", True)))
+        ms.add_checkbutton(label=self.t("tools_auto"), variable=self.var_agg, command=lambda: (
+            self.imp.update(aggiorna_strumenti=self.var_agg.get()), C.salva_impostazioni(self.imp)))
+        m.add_cascade(label=self.t("menu_tools"), menu=ms)
         ma = tk.Menu(m, tearoff=False)
         ma.add_command(label=self.t("about"), command=lambda: self.messaggio(
             "info", C.NOME, self.t("about_text", v=C.VERSIONE, c=C.COPYRIGHT)))
@@ -1046,6 +1059,19 @@ class FitsLab(tk.Tk if tk else object):
                             command=self.mostra_risultato_o_anteprima).pack(anchor="w", pady=4)
         if op_id == "stretch":
             ttk.Button(self.fr_par, text=self.t("auto_btn"), command=self._stretch_auto).pack(anchor="w", pady=4)
+        if getattr(op, "lento", False):
+            st = S.STRUMENTI[op.strumento]
+            v = st.versione_installata()
+            self.adattabile(ttk.Label(self.fr_par, foreground="#246", text=(
+                f"{st.nome} {v}" if v else self.t("tool_missing", n=st.nome)) + f" · {st.licenza}")).pack(
+                anchor="w", fill="x", pady=(6, 2))
+            riga = ttk.Frame(self.fr_par)
+            riga.pack(anchor="w", pady=4)
+            ttk.Button(riga, text=self.t("compute_preview"),
+                       command=lambda: self.programma_anteprima(subito=True, forza=True)).pack(side="left")
+            if not v:
+                ttk.Button(riga, text=self.t("tool_install"),
+                           command=lambda: self.installa_strumento(op.strumento)).pack(side="left", padx=4)
         self.btn_applica.configure(text=self.t("update_step") if modifica is not None else self.t("apply"))
         self.pannello.select(self.tab_op)
         self.after(30, self._disegna_istogramma)
@@ -1275,8 +1301,14 @@ class FitsLab(tk.Tk if tk else object):
             self.programma_anteprima()
 
     # --- anteprima dal vivo
-    def programma_anteprima(self, subito=False):
+    def programma_anteprima(self, subito=False, forza=False):
         if self.a0 is None or self.op is None:
+            return
+        if getattr(O.OPERAZIONI[self.op], "lento", False) and not forza:
+            try:
+                self.lbl_prev.configure(text=self.t("slow_preview"))
+            except tk.TclError:
+                pass
             return
         if self._timer_anteprima:
             self.after_cancel(self._timer_anteprima)
@@ -1310,13 +1342,17 @@ class FitsLab(tk.Tk if tk else object):
             self.mostra_risultato()
             self.stato(self.t("status_ready"))
         self.lbl_prev.configure(text=self.t("preview_wait"))
-        self.in_thread(lavoro, fatto)
+        self.in_thread(lavoro, fatto, self._errore_calcolo)
 
     def mostra_risultato_o_anteprima(self):
         self.mostra_risultato()
 
     def applica(self):
         if self.a0 is None or self.op is None:
+            return
+        op_obj = O.OPERAZIONI[self.op]
+        if getattr(op_obj, "lento", False) and S.STRUMENTI[op_obj.strumento].eseguibile() is None:
+            self.offri_installazione(op_obj.strumento)
             return
         passo = dict(op=self.op, on=True, params=json.loads(json.dumps(self.par)))
         chiave = json.dumps(passo, sort_keys=True)
@@ -1372,7 +1408,17 @@ class FitsLab(tk.Tk if tk else object):
             self.stato(self.t("status_ready"))
             if dopo:
                 dopo()
-        self.in_thread(lavoro, fatto, testo=self.t("status_computing"))
+        self.in_thread(lavoro, fatto, self._errore_calcolo, testo=self.t("status_computing"))
+
+    def _errore_calcolo(self, e):
+        try:
+            self.lbl_prev.configure(text="")
+        except tk.TclError:
+            pass
+        if isinstance(e, E.StrumentoMancante):
+            self.offri_installazione(e.strumento)
+        else:
+            self._errore(e)
 
     # ------------------------------------------------------------------ passi
     def aggiorna_lista(self):
@@ -1519,6 +1565,115 @@ class FitsLab(tk.Tk if tk else object):
             if errori and not self.oggetti:
                 self.messaggio("warning", self.t("warn"), self.t("objects_err", e="\n".join(errori)))
         self.in_thread(lavoro, fatto, testo=self.t("status_objects"))
+
+    # ------------------------------------------------------------------ strumenti esterni
+    def controllo_automatico(self):
+        """Una volta al giorno: cerca le versioni nuove e aggiorna da solo gli
+        strumenti già installati (se l'opzione è attiva)."""
+        if getattr(self, "_autotest", False) or not S.controllo_dovuto():
+            return
+        if not any(st.versione_installata() for st in S.STRUMENTI.values()):
+            return
+        self.controlla_strumenti(mostra=False, aggiorna=bool(self.imp.get("aggiorna_strumenti", True)))
+
+    def controlla_strumenti(self, mostra=True, aggiorna=False, dopo=None):
+        def fatto(r):
+            nuovi = [S.STRUMENTI[k] for k, v in r.items() if v["update"]]
+            if aggiorna and nuovi:
+                for st in nuovi:
+                    self.installa_strumento(st.id, chiedi=False, info=r[st.id]["info"])
+            elif nuovi:
+                self.stato(self.t("tools_updates", n=", ".join(st.nome for st in nuovi)))
+            if mostra:
+                righe = []
+                for k, v in r.items():
+                    st = S.STRUMENTI[k]
+                    righe.append(f"{st.nome}: {self.t('tools_installed')} {v['installed'] or '—'}, "
+                                 f"{self.t('tools_latest')} {v['latest'] or '?'}"
+                                 + (f"  ({v['error']})" if v["error"] else ""))
+                self.messaggio("info", self.t("menu_tools"), "\n".join(righe))
+            if dopo:
+                dopo(r)
+        self.in_thread(S.controlla_tutti, fatto, lambda e: self.stato(f"{self.t('menu_tools')}: {e}"),
+                       testo=self.t("tools_checking"))
+
+    def offri_installazione(self, sid):
+        st = S.STRUMENTI[sid]
+        if self.messaggio("question", self.t("menu_tools"), self.t("tool_ask", n=st.nome, l=st.licenza, s=st.sito)):
+            self.installa_strumento(sid, chiedi=False)
+
+    def installa_strumento(self, sid, chiedi=True, info=None, dopo=None):
+        st = S.STRUMENTI[sid]
+        if chiedi and not self.messaggio("question", self.t("menu_tools"),
+                                         self.t("tool_ask", n=st.nome, l=st.licenza, s=st.sito)):
+            return
+        self.barra_pr.configure(value=0)
+        def lavoro():
+            return st.installa(info, progresso=self.progresso, log=lambda t: self.coda.put(lambda: self.stato(t)))
+        def fatto(exe):
+            self.stato(self.t("tool_done", n=st.nome, v=st.versione_installata()))
+            if self.op and getattr(O.OPERAZIONI[self.op], "strumento", None) == sid:
+                self.scegli_op(self.op, self.par, self.modifica)
+            if getattr(self, "_fin_strumenti", None) is not None:
+                self._aggiorna_finestra_strumenti()
+            if dopo:
+                dopo(exe)
+        self.in_thread(lavoro, fatto, lambda e: self.messaggio("error", self.t("err"),
+                                                                 self.t("tool_failed", n=st.nome, e=e)),
+                       testo=self.t("tool_installing", n=st.nome))
+
+    def finestra_strumenti(self):
+        if getattr(self, "_fin_strumenti", None) is not None:
+            try:
+                self._fin_strumenti.lift()
+                return
+            except tk.TclError:
+                pass
+        d = tk.Toplevel(self)
+        d.title(self.t("tools_window"))
+        d.transient(self)
+        d.geometry(f"{int(900 * self.scala)}x{int(430 * self.scala)}")
+        self._fin_strumenti = d
+        d.protocol("WM_DELETE_WINDOW", lambda: (setattr(self, "_fin_strumenti", None), d.destroy()))
+        fr = ttk.Frame(d, padding=12)
+        fr.pack(fill="both", expand=True)
+        self.adattabile(ttk.Label(fr, text=self.t("tools_intro", d=S.cartella_base()))).pack(fill="x", pady=(0, 8))
+        self._righe_strumenti = ttk.Frame(fr)
+        self._righe_strumenti.pack(fill="both", expand=True)
+        bt = ttk.Frame(fr)
+        bt.pack(fill="x", pady=(8, 0))
+        ttk.Button(bt, text=self.t("tools_check"), command=lambda: self.controlla_strumenti(
+            mostra=False, dopo=lambda r: self._aggiorna_finestra_strumenti(r))).pack(side="left")
+        self._aggiorna_finestra_strumenti()
+
+    def _aggiorna_finestra_strumenti(self, risultati=None):
+        if risultati is not None:
+            self._ultimo_controllo = risultati
+        r = getattr(self, "_ultimo_controllo", {}) or {}
+        cont = getattr(self, "_righe_strumenti", None)
+        if cont is None:
+            return
+        try:
+            for w in cont.winfo_children():
+                w.destroy()
+        except tk.TclError:
+            return
+        for i, (sid, st) in enumerate(S.STRUMENTI.items()):
+            v = st.versione_installata()
+            ult = (r.get(sid) or {}).get("latest")
+            ttk.Label(cont, text=st.nome, font=self.font(0, True)).grid(row=2 * i, column=0, sticky="w", pady=(6, 0))
+            ttk.Label(cont, text=f"{self.t('tools_installed')}: {v or '—'}   {self.t('tools_latest')}: {ult or '?'}"
+                      ).grid(row=2 * i, column=1, sticky="w", padx=12, pady=(6, 0))
+            ttk.Label(cont, text=f"{self.t('tool_desc_' + sid)} · {st.licenza}", foreground="#555"
+                      ).grid(row=2 * i + 1, column=0, columnspan=2, sticky="w")
+            testo = self.t("tool_update") if (v and ult and S._confronta_versioni(ult, v) > 0) else \
+                (self.t("tool_reinstall") if v else self.t("tool_install"))
+            ttk.Button(cont, text=testo, command=lambda s_=sid: self.installa_strumento(s_)).grid(
+                row=2 * i, column=2, padx=4, pady=(6, 0))
+            if v:
+                ttk.Button(cont, text=self.t("tool_remove"), command=lambda s_=st: (
+                    s_.rimuovi(), self._aggiorna_finestra_strumenti())).grid(row=2 * i, column=3, pady=(6, 0))
+        cont.columnconfigure(1, weight=1)
 
     # ------------------------------------------------------------------ ricette
     def ricetta(self):
@@ -1737,6 +1892,8 @@ def autotest():
         v(chiavi["hot_pixels"]["value"] > 0 and chiavi["holes"]["value"] > 0, "referto: pixel caldi e buco trovati")
         # ogni operazione da sola, con tutte le scelte
         for op in O.OPERAZIONI.values():
+            if getattr(op, "lento", False):
+                continue          # programmi esterni: provati più avanti con programmi finti
             for prm in op.parametri:
                 for scelta in prm.scelte or [None]:
                     par = op.predefiniti()
@@ -1833,6 +1990,78 @@ def autotest():
             r = C.riconosci_missione(h, nome)
             v(r == atteso, f"missione da {nome or h}: {r}")
         v(C.filtro_euclid("EUC_MER_BGSUB-MOSAIC-NIR-H_TILE1.fits", {}) == "NIR_H", "filtro Euclid NIR_H dal nome")
+        # --- strumenti esterni (1.1): versioni, scelta del file, estrazione, esecuzione con programmi finti
+        import fitslab_strumenti as S
+        import fitslab_esterni as E
+        import zipfile
+        v(S._confronta_versioni("2.6.2-0242", "2.6.1-0232") > 0 and S._confronta_versioni("3.1.0rc2", "3.1.0") < 0
+          and S._confronta_versioni("3.0.2", "3.0.2") == 0, "confronto delle versioni")
+        nomi = [{"name": n} for n in ("GraXpert-win64.exe", "GraXpert-linux.zip", "GraXpert-macos-arm64.dmg",
+                                       "graxpert_3.0.2_amd64.deb")]
+        scelto = S.GraXpert()._scegli_asset(nomi)["name"]
+        v(scelto == {"windows-x64": "GraXpert-win64.exe", "linux-x64": "GraXpert-linux.zip"}.get(S.piattaforma(), scelto),
+          f"GraXpert: file scelto per {S.piattaforma()}: {scelto}")
+        zp = tmp / "prova.zip"
+        with zipfile.ZipFile(zp, "w") as z:
+            zi = zipfile.ZipInfo("pacco/starnet2")
+            zi.external_attr = 0o755 << 16
+            z.writestr(zi, "#!/bin/sh\n")
+        S.estrai(zp, tmp / "estratto")
+        v(os.access(tmp / "estratto" / "pacco" / "starnet2", os.X_OK) or sys.platform.startswith("win"),
+          "estrazione dello zip con il permesso di esecuzione")
+        with zipfile.ZipFile(tmp / "cattivo.zip", "w") as z:
+            z.writestr("../fuori.txt", "x")
+        try:
+            S.estrai(tmp / "cattivo.zip", tmp / "estratto2")
+            v(False, "zip con percorsi pericolosi rifiutato")
+        except ValueError:
+            v(True, "zip con percorsi pericolosi rifiutato")
+        if not sys.platform.startswith("win"):
+            os.environ["FITSLAB_STRUMENTI"] = str(tmp / "strumenti")
+            finti = {"starnet2": ('#!/bin/sh\nin=""; out=""; uns=""\n'
+                                  'while [ $# -gt 0 ]; do case "$1" in --input) in="$2"; shift;; --output) out="$2"; shift;; '
+                                  '--unscreen) uns="$2"; shift;; esac; shift; done\n'
+                                  'cp "$in" "$out"; [ -n "$uns" ] && cp "$in" "$uns"\necho \'{"progress": 1.0}\'\n'),
+                     "graxpert": ('#!/bin/sh\nin="$1"; shift; out=""\n'
+                                  'while [ $# -gt 0 ]; do case "$1" in -output) out="$2"; shift;; esac; shift; done\n'
+                                  'cp "$in" "$out.fits"\n')}
+            for sid, testo in finti.items():
+                st = S.STRUMENTI[sid]
+                d = st.cartella / "0.0-test"
+                d.mkdir(parents=True, exist_ok=True)
+                exe = d / sid
+                exe.write_text(testo)
+                S.rendi_eseguibile(exe)
+                st._salva_stato(dict(version="0.0-test", executable=str(exe)))
+            ctx = O.Contesto(O.Geometria(), dict(m))
+            for op_id, par in (("starnet", {}), ("starnet", {"result": "stars", "upsample": True}),
+                               ("graxpert_bg", {}), ("graxpert_denoise", {"strength": 0.3})):
+                ctx = O.Contesto(O.Geometria(), dict(m))
+                t0 = time.time()
+                r = O.applica_passo(a, dict(op=op_id, params=par), ctx)
+                uguale = np.allclose(np.nan_to_num(r), np.nan_to_num(a), rtol=1e-5, atol=1e-3)
+                v(r.shape == a.shape and uguale and np.isnan(r[:, :25]).all() and ctx.lineare,
+                  f"{op_id} {par}: programma eseguito, risultato riletto ({time.time() - t0:.2f} s)")
+            t0 = time.time()
+            ctx = O.Contesto(O.Geometria(), dict(m))
+            O.applica_passo(a, dict(op="graxpert_denoise", params={"strength": 0.3}), ctx)
+            v(time.time() - t0 < 0.5 and "denoised" in ctx.avvisi, "risultato in memoria al secondo calcolo, avviso rumore")
+            rgb = np.stack([a, a * 0.5, a * 0.2], axis=2)
+            r = O.applica_passo(rgb, dict(op="starnet", params={}), O.Contesto(O.Geometria(), dict(m)))
+            v(r.shape == rgb.shape and np.allclose(np.nan_to_num(r), np.nan_to_num(rgb), rtol=1e-5, atol=1e-3),
+              "StarNet2 su immagine a colori (cubo 3 x H x W)")
+            ric2 = C.ricetta_vuota(s)
+            ric2["steps"] = [dict(op="graxpert_bg", params={}), dict(op="stretch", params={})]
+            scr = C.elabora_e_salva(s, ric2, tmp / "uscita_esterni", ["science_fits", "png"], True, 1,
+                                    log=lambda *x: None)
+            with fits.open(scr[0]) as h:
+                v(any("GraXpert" in str(x) for x in h[0].header["HISTORY"]), "ricetta con GraXpert salvata (HISTORY)")
+            S.STRUMENTI["starnet2"].rimuovi()
+            try:
+                O.applica_passo(a, dict(op="starnet", params={"upsample": False, "stride": 64}), O.Contesto(O.Geometria(), dict(m)))
+                v(False, "strumento mancante segnalato")
+            except E.StrumentoMancante:
+                v(True, "strumento mancante segnalato (la finestra propone di installarlo)")
         # --- finestra
         app = FitsLab()
         app._autotest = True
@@ -1869,6 +2098,17 @@ def autotest():
         app.esegui_salvataggio(str(tmp / "uscita_finestra"), ["science_fits", "png"], False, True, dopo=fatto.append)
         _aspetta(app, lambda: bool(fatto), 60)
         v(fatto and len(fatto[0]) >= 3, "finestra: salvataggio")
+        if not sys.platform.startswith("win"):
+            app.scegli_op("graxpert_bg")
+            app.update()
+            v(app.anteprima is None, "finestra: niente anteprima automatica per i programmi lenti")
+            app.programma_anteprima(subito=True, forza=True)
+            _aspetta(app, lambda: app.anteprima is not None, 30)
+            v(app.anteprima is not None, "finestra: anteprima di GraXpert a richiesta")
+            app.annulla_op()
+        app.finestra_strumenti()
+        app.update()
+        v(app._fin_strumenti is not None, "finestra: Strumenti esterni")
         app.applica_testo(150)
         app.imp["testo"] = C.carica_impostazioni().get("testo", 150)
         app.destroy()
@@ -1910,6 +2150,15 @@ def diagnostica():
             print(f"[ok] NED ObjectLookup: M 51 = {ra:.4f} {de:+.4f}")
         except Exception as e:
             print(f"[ERRORE] NED ObjectLookup: {e}")
+        import fitslab_strumenti as S
+        for sid, st in S.STRUMENTI.items():
+            try:
+                t = time.time()
+                info = st.ultima()
+                print(f"[ok] {st.nome}: ultima versione {info['version']} ({time.time() - t:.1f} s) -> "
+                      f"{info.get('file_name')} {('SHA-256 ' + info['sha256'][:12] + '…') if info.get('sha256') else ''}")
+            except Exception as e:
+                print(f"[ERRORE] {st.nome}: {e}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
