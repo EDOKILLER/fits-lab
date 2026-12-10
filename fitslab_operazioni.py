@@ -737,6 +737,164 @@ class RiduzioneRumore(Operazione):
 
 
 # =============================================================================
+# DECONVOLUZIONE (Richardson-Lucy con PSF misurata sulle stelle)
+# =============================================================================
+def psf_gaussiana(fwhm, raggio):
+    s = max(0.3, fwhm / 2.3548)
+    y, x = np.mgrid[-raggio:raggio + 1, -raggio:raggio + 1]
+    k = np.exp(-(x * x + y * y) / (2 * s * s))
+    return k / k.sum()
+
+
+def psf_moffat(fwhm, raggio, beta=3.0):
+    alfa = fwhm / (2 * np.sqrt(2 ** (1 / beta) - 1))
+    y, x = np.mgrid[-raggio:raggio + 1, -raggio:raggio + 1]
+    k = (1 + (x * x + y * y) / (alfa * alfa)) ** (-beta)
+    return k / k.sum()
+
+
+def psf_dalle_stelle(a, m, sigma, raggio, max_stelle=60):
+    """PSF media delle stelle isolate e non sature: ritagli ricentrati al
+    sottopixel, normalizzati e combinati con la mediana. None se < 5 stelle."""
+    b = np.where(np.isfinite(a), a - m, 0).astype(np.float32)
+    liscia = ndi.gaussian_filter(b, 1.0)
+    picchi = (liscia == ndi.maximum_filter(liscia, size=2 * raggio + 1)) & (liscia > 20 * sigma)
+    ys, xs = np.nonzero(picchi)
+    ny, nx = a.shape
+    r2 = raggio + 2
+    tieni = (ys > r2) & (ys < ny - r2 - 1) & (xs > r2) & (xs < nx - r2 - 1)
+    ys, xs = ys[tieni], xs[tieni]
+    if ys.size < 5:
+        return None, 0
+    vmax = np.nanmax(a)
+    ordine = np.argsort(-liscia[ys, xs])
+    ys, xs = ys[ordine], xs[ordine]
+    salta = min(len(ys) // 20, 10)                 # le più brillanti: spesso sature
+    ritagli = []
+    dy, dx = np.mgrid[-r2:r2 + 1, -r2:r2 + 1]
+    for y, x in zip(ys[salta:], xs[salta:]):
+        fin = a[y - r2:y + r2 + 1, x - r2:x + r2 + 1].astype(np.float64)
+        if not np.isfinite(fin).all() or fin.max() >= 0.95 * vmax:
+            continue
+        bordo = np.concatenate([fin[0], fin[-1], fin[:, 0], fin[:, -1]])
+        f = fin - np.median(bordo)
+        if f[r2, r2] <= 0:
+            continue
+        # una sola sorgente: nessun altro picco forte nella finestra
+        if (f > 0.3 * f[r2, r2]).sum() > 0.25 * f.size or (f[[0, -1], :] > 0.2 * f[r2, r2]).any() \
+                or (f[:, [0, -1]] > 0.2 * f[r2, r2]).any():
+            continue
+        pos = np.clip(f, 0, None)
+        t = pos.sum()
+        cx, cy = (pos * dx).sum() / t, (pos * dy).sum() / t
+        if abs(cx) > 1.5 or abs(cy) > 1.5:
+            continue
+        f = ndi.shift(f, (-cy, -cx), order=3, mode="nearest")[2:-2, 2:-2]
+        tot = f.sum()
+        if tot <= 0:
+            continue
+        ritagli.append(f / tot)
+        if len(ritagli) >= max_stelle:
+            break
+    if len(ritagli) < 5:
+        return None, len(ritagli)
+    k = np.median(np.array(ritagli), axis=0)
+    # toglie il fondo residuo e le ali di rumore, rende simmetrica
+    k = k - np.median(np.concatenate([k[0], k[-1], k[:, 0], k[:, -1]]))
+    k = np.clip(k, 0, None)
+    k = (k + k[::-1, ::-1]) / 2
+    yy, xx = np.mgrid[-raggio:raggio + 1, -raggio:raggio + 1]
+    k[np.hypot(xx, yy) > raggio + 0.5] = 0
+    if k.sum() <= 0:
+        return None, len(ritagli)
+    return k / k.sum(), len(ritagli)
+
+
+def richardson_lucy(d, psf, iterazioni, sigma, smorzamento=1.0, progresso=None):
+    """Richardson-Lucy smorzato: dove il modello è già entro smorzamento·sigma
+    dai dati il rapporto è 1 (il rumore non viene «affilato»)."""
+    from scipy.signal import fftconvolve
+    psf_m = psf[::-1, ::-1]
+    u = d.copy()
+    eps = 1e-12
+    for i in range(iterazioni):
+        conv = fftconvolve(u, psf, mode="same")
+        rapporto = d / np.maximum(conv, eps)
+        if smorzamento > 0:
+            rapporto = np.where(np.abs(d - conv) < smorzamento * sigma, 1.0, rapporto)
+        u = u * fftconvolve(rapporto, psf_m, mode="same")
+        u = np.maximum(u, eps)
+        if progresso:
+            progresso((i + 1) / iterazioni)
+    return u
+
+
+class Deconvoluzione(Operazione):
+    id = "deconv"
+    famiglia = "science"
+    parametri = [
+        P("psf", "choice", "stars", scelte=["stars", "gaussian", "moffat"]),
+        P("fwhm", "float", 3.0, 0.8, 20.0, 0.1, px=True, visibile_se=("psf", ["gaussian", "moffat"])),
+        P("iterations", "int", 15, 1, 100, 1),
+        P("damping", "float", 2.0, 0.0, 10.0, 0.5),
+        P("deringing", "bool", True),
+        P("only_signal", "bool", True),
+        P("amount", "float", 100.0, 0.0, 100.0, 5.0),
+    ]
+
+    def descrivi(self, par):
+        psf = par["psf"] if par["psf"] == "stars" else f"{par['psf']} FWHM {par['fwhm']:g} px"
+        return (f"deconvolution: Richardson-Lucy {par['iterations']} iterations, PSF {psf}, "
+                f"damping {par['damping']:g} sigma, deringing {'on' if par['deringing'] else 'off'}, "
+                f"amount {par['amount']:g}%")
+
+    def applica(self, a, par, ctx):
+        m, _ = statistiche(a)
+        s = max(rumore_pixel(a), 1e-12)
+        nan = ~np.isfinite(a)
+        pieno = _riempi_nan(a, m).astype(np.float64)
+        if par["psf"] == "stars":
+            fwhm0 = max(1.0, ctx.geom.px(3.0))
+            raggio = 12
+            psf, n = psf_dalle_stelle(pieno, m, s, raggio)
+            if psf is None:
+                psf = psf_gaussiana(max(1.0, fwhm0), 6)
+                ctx.note.append(f"deconvolution: only {n} usable stars, gaussian PSF FWHM {fwhm0:.1f} px used")
+            else:
+                ctx.note.append(f"deconvolution: PSF from {n} stars")
+        else:
+            fwhm = max(0.5, ctx.geom.px(par["fwhm"]))
+            raggio = int(min(30, max(4, np.ceil(2.5 * fwhm))))
+            psf = (psf_gaussiana if par["psf"] == "gaussian" else psf_moffat)(fwhm, raggio)
+        # Richardson-Lucy vuole dati positivi: fondo spostato a +10 sigma
+        c = max(10 * s, m - np.percentile(pieno, 0.05) + 3 * s)
+        d = np.maximum(pieno - m + c, 1e-6)
+        u = richardson_lucy(d, psf, int(par["iterations"]), s, float(par["damping"]))
+        out = u - c + m                           # stesso fondo e stessa scala di prima
+        if par["deringing"]:
+            # niente aloni scuri: non sotto il minimo locale dell'originale (meno 1 sigma)
+            lato = 2 * (psf.shape[0] // 2) + 1
+            basso = ndi.minimum_filter(ndi.gaussian_filter(pieno, 1.0), size=lato) - s
+            alzato = np.maximum(out, basso)
+            # il flusso aggiunto per togliere l'alone viene tolto nei dintorni (flusso conservato)
+            out = alzato - ndi.gaussian_filter(alzato - out, lato / 2.0)
+        quanto = float(par["amount"]) / 100.0
+        if par["only_signal"]:
+            # maschera allargata quanto la PSF: ogni stella riceve lo stesso peso dal nucleo alle ali
+            lato = 2 * (psf.shape[0] // 2) + 1
+            liscia = ndi.gaussian_filter(pieno, 2.0)
+            segnale = np.clip((liscia - m) / (5 * s), 0, 1)
+            peso = quanto * ndi.gaussian_filter(ndi.maximum_filter(segnale, size=lato), lato / 4.0)
+        else:
+            peso = quanto
+        out = pieno + peso * (out - pieno)
+        out = out.astype(DTYPE)
+        out[nan] = np.nan
+        ctx.avvisi.add("deconvolved")
+        return out
+
+
+# =============================================================================
 # STIRAMENTO (da qui in poi i dati sono per la visione)
 # =============================================================================
 def mtf(m, x):
@@ -975,9 +1133,9 @@ class Tavolozza(Operazione):
 # =============================================================================
 # REGISTRO
 # =============================================================================
-OPERAZIONI = {c.id: c() for c in (Ritaglio, Binning, PixelDifettosi, Fondo, RiduzioneRumore,
+OPERAZIONI = {c.id: c() for c in (Ritaglio, Binning, PixelDifettosi, Fondo, RiduzioneRumore, Deconvoluzione,
                                   Stiramento, Curve, Tavolozza)}
-ORDINE_MENU = [("science", ["crop", "bin", "pixels", "background", "denoise"]),
+ORDINE_MENU = [("science", ["crop", "bin", "pixels", "background", "denoise", "deconv"]),
                ("display", ["stretch", "curves", "palette"])]
 
 

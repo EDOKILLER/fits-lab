@@ -37,7 +37,7 @@ from fitslab_operazioni import DTYPE, Geometria, Contesto
 import fitslab_esterni  # noqa: F401  (registra StarNet2 e GraXpert tra le operazioni)
 
 NOME = "FITS Lab"
-VERSIONE = "1.5"
+VERSIONE = "1.6"
 AUTORE = "Edoardo Battistel"
 ANNO = "2026"
 COPYRIGHT = f"© {ANNO} {AUTORE}"
@@ -862,6 +862,8 @@ def salva_uscite(sorgente, ricetta, a0, geom0, passi, cache, cartella, formati, 
         extra = {"FLABTYPE": ("science", "linear data, still measurable")}
         if "denoised" in avv:
             extra["FLABDNS"] = (True, "noise reduced: pixel errors no longer valid")
+        if "deconvolved" in avv:
+            extra["FLABDCV"] = (True, "deconvolved: flux kept, PSF and errors changed")
         if g_sci.s > 1:
             extra["FLABBIN"] = (g_sci.s, "original pixels per pixel")
         if sorgente.distorsioni_tabella and (g_sci.s != 1):

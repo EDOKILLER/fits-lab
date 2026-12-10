@@ -9,10 +9,9 @@ all'ultima versione e dai siti ufficiali (FITS Lab non li ridistribuisce):
     Ultima versione dal feed JSON ufficiale, con controllo SHA-256.
   - GraXpert (github.com/Steffenhir/GraXpert, GPL-3.0): fondo e rumore con AI.
     Ultima versione dalle pubblicazioni di GitHub.
-  - Seti Astro Suite Pro (github.com/setiastro/setiastrosuitepro, GPL-3.0), che
-    contiene Cosmic Clarity (comando `cosmicclarity`): installata con pip in un
-    ambiente Python separato. I modelli di Cosmic Clarity sono proprietari e
-    ammessi solo dentro SASpro: FITS Lab chiama soltanto il comando di SASpro.
+
+Solo programmi gratuiti (licenza libera o freeware): niente a pagamento e niente
+modelli con licenza proprietaria ristretta (per questo Cosmic Clarity è escluso).
 
 Tutto va in una cartella dell'utente (niente sudo):
   Linux:   ~/.local/share/fitslab/strumenti/<strumento>/<versione>/
@@ -38,12 +37,11 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-USER_AGENT = "FITSLab/1.5 (Python)"
+USER_AGENT = "FITSLab/1.6 (Python)"
 TIMEOUT = 60
 
 URL_STARNET = "https://starnetastro.com/cli-tools/latest.json"
 URL_GRAXPERT = "https://api.github.com/repos/Steffenhir/GraXpert/releases"
-URL_SASPRO = "https://pypi.org/pypi/setiastrosuitepro/json"
 
 
 def cartella_base():
@@ -355,66 +353,7 @@ class GraXpert(Strumento):
         return exe
 
 
-class SetiAstroSuite(Strumento):
-    id = "saspro"
-    nome = "Seti Astro Suite Pro (Cosmic Clarity)"
-    autore = "Franklin Marek (Seti Astro)"
-    licenza = "GPL-3.0; Cosmic Clarity AI models are proprietary, allowed only inside SASpro"
-    sito = "https://github.com/setiastro/setiastrosuitepro"
-
-    def ultima(self, sessione=None):
-        s = sessione or _sessione()
-        r = s.get(URL_SASPRO, timeout=TIMEOUT)
-        r.raise_for_status()
-        d = r.json()
-        v = d["info"]["version"]
-        return dict(version=v, url=f"https://pypi.org/project/setiastrosuitepro/{v}/", sha256=None,
-                    file_name="setiastrosuitepro", size=None, requires_python=d["info"].get("requires_python"))
-
-    def _python_di_sistema(self):
-        for nome in (("py",) if sys.platform.startswith("win") else ()) + ("python3", "python"):
-            p = shutil.which(nome, path=ambiente_di_sistema().get("PATH"))
-            if p:
-                return p
-        raise FileNotFoundError("Python 3 not found on this computer: it is needed to install SASpro")
-
-    def installa(self, info=None, progresso=None, log=print):
-        info = info or self.ultima()
-        venv = self.cartella / "venv"
-        env = ambiente_di_sistema()
-        if not venv.exists():
-            log("creating a separate Python environment")
-            subprocess.run([self._python_di_sistema(), "-m", "venv", str(venv)], check=True, env=env,
-                           capture_output=True, text=True)
-        py = venv / ("Scripts/python.exe" if sys.platform.startswith("win") else "bin/python")
-        if progresso:
-            progresso(0.1)
-        log("pip install --upgrade setiastrosuitepro (this can take several minutes)")
-        r = subprocess.run([str(py), "-m", "pip", "install", "--upgrade", "pip", "setiastrosuitepro"],
-                           env=env, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError("pip failed:\n" + "\n".join((r.stdout + r.stderr).splitlines()[-25:]))
-        exe = venv / ("Scripts/cosmicclarity.exe" if sys.platform.startswith("win") else "bin/cosmicclarity")
-        if not exe.exists():
-            raise FileNotFoundError(f"the cosmicclarity command was not installed ({exe})")
-        v = subprocess.run([str(py), "-m", "pip", "show", "setiastrosuitepro"], env=env, capture_output=True,
-                           text=True).stdout
-        m = re.search(r"^Version:\s*(\S+)", v, re.M)
-        versione = m.group(1) if m else info["version"]
-        # guida del comando salvata per la prossima versione di FITS Lab
-        try:
-            aiuto = subprocess.run([str(exe), "--help"], env=env, capture_output=True, text=True, timeout=120)
-            (self.cartella / "cosmicclarity_help.txt").write_text(aiuto.stdout + aiuto.stderr, encoding="utf-8")
-        except Exception:
-            pass
-        self._salva_stato(dict(version=versione, executable=str(exe), installed=str(date.today()),
-                               source=info["url"]))
-        if progresso:
-            progresso(1.0)
-        return exe
-
-
-STRUMENTI = {s.id: s for s in (StarNet(), GraXpert(), SetiAstroSuite())}
+STRUMENTI = {s.id: s for s in (StarNet(), GraXpert())}
 
 
 # =============================================================================

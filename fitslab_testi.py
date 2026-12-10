@@ -68,6 +68,14 @@ IT = {
     "opd_bin": "Unisce i pixel a blocchi. Conserva il flusso: somma per conteggi/elettroni, media per brillanza (MJy/sr, Jy/beam, K).",
     "opd_pixels": "Corregge pixel caldi/freddi, raggi cosmici (L.A.Cosmic) e riempie i buchi dentro l'immagine.",
     "opd_background": "Toglie fondo e gradienti: polinomio (come DBE, anche con punti a mano) o griglia di mediane.",
+    "op_deconv": "Deconvoluzione (nitidezza)",
+    "opd_deconv": ("Richardson-Lucy con la PSF misurata sulle stelle dell'immagine (o gaussiana/Moffat). "
+                   "Conserva il flusso; lo smorzamento evita di affilare il rumore, la protezione dagli aloni "
+                   "evita gli anelli scuri attorno alle stelle. Fallo prima della riduzione del rumore."),
+    "p_psf": "PSF", "p_fwhm": "FWHM della PSF (pixel)", "p_iterations": "Iterazioni",
+    "p_damping": "Smorzamento (sigma del rumore)", "p_deringing": "Proteggi dagli aloni scuri",
+    "p_only_signal": "Solo dove c'è segnale",
+    "c_stars": "misurata sulle stelle", "c_moffat": "Moffat (beta 3)",
     "opd_denoise": "Riduce il rumore. Multiscala = come MultiscaleLinearTransform di PixInsight. Attenzione: dopo, gli errori dei pixel non valgono più.",
     "opd_stretch": "Porta i dati lineari in un'immagine da vedere. Da qui in poi il risultato è solo estetico.",
     "opd_curves": "Curve dei toni (clic per aggiungere un punto, trascina per spostarlo, tasto destro per toglierlo).",
@@ -116,8 +124,6 @@ IT = {
                     "della ricetta e li aggiorna da solo una volta al giorno."),
     "tool_desc_starnet2": "toglie le stelle (o tiene solo le stelle), anche su dati lineari",
     "tool_desc_graxpert": "fondo/gradienti e riduzione del rumore con l'intelligenza artificiale",
-    "tool_desc_saspro": ("Cosmic Clarity (nitidezza, rumore): si installa con pip (anche diversi GB); "
-                         "l'operazione arriva nella prossima versione"),
     "tool_install": "Installa", "tool_update": "Aggiorna", "tool_reinstall": "Reinstalla", "tool_remove": "Rimuovi",
     "tool_missing": "{n} non è installato", "tool_installing": "Installazione di {n}…",
     "tool_done": "{n} {v} installato", "tool_failed": "Installazione di {n} non riuscita:\n{e}",
@@ -196,6 +202,14 @@ EN = {
     "opd_bin": "Joins pixels in blocks. Flux is preserved: sum for counts/electrons, mean for surface brightness (MJy/sr, Jy/beam, K).",
     "opd_pixels": "Fixes hot/cold pixels, cosmic rays (L.A.Cosmic) and fills holes inside the image.",
     "opd_background": "Removes background and gradients: polynomial (like DBE, also with manual points) or mesh of medians.",
+    "op_deconv": "Deconvolution (sharpening)",
+    "opd_deconv": ("Richardson-Lucy with the PSF measured on the stars of the image (or gaussian/Moffat). "
+                   "Flux is kept; damping avoids sharpening the noise, deringing avoids dark rings around "
+                   "stars. Do it before noise reduction."),
+    "p_psf": "PSF", "p_fwhm": "PSF FWHM (pixels)", "p_iterations": "Iterations",
+    "p_damping": "Damping (noise sigma)", "p_deringing": "Deringing (no dark halos)",
+    "p_only_signal": "Only where there is signal",
+    "c_stars": "measured on the stars", "c_moffat": "Moffat (beta 3)",
     "opd_denoise": "Reduces noise. Multiscale = like PixInsight MultiscaleLinearTransform. Note: afterwards pixel errors are no longer valid.",
     "opd_stretch": "Turns linear data into a viewable image. From here on the result is aesthetic only.",
     "opd_curves": "Tone curves (click to add a point, drag to move it, right click to remove it).",
@@ -240,8 +254,6 @@ EN = {
                     "steps and updates them by itself once a day."),
     "tool_desc_starnet2": "removes the stars (or keeps only the stars), also on linear data",
     "tool_desc_graxpert": "background/gradients and noise reduction with artificial intelligence",
-    "tool_desc_saspro": ("Cosmic Clarity (sharpening, noise): installed with pip (can be several GB); "
-                         "the operation comes in the next version"),
     "tool_install": "Install", "tool_update": "Update", "tool_reinstall": "Reinstall", "tool_remove": "Remove",
     "tool_missing": "{n} is not installed", "tool_installing": "Installing {n}…",
     "tool_done": "{n} {v} installed", "tool_failed": "Installing {n} failed:\n{e}",

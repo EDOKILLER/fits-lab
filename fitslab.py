@@ -2046,6 +2046,15 @@ def autotest():
                     except Exception as e:
                         v(False, f"operazione {op.id} {prm.id}={scelta}: {e}")
         v(True, "tutte le operazioni con tutte le scelte")
+        # deconvoluzione: stelle più strette, flusso e fondo conservati
+        g1 = O.Geometria()
+        dc = O.OPERAZIONI["deconv"].applica(a, O.OPERAZIONI["deconv"].predefiniti(), O.Contesto(g1))
+        f0, f1 = C.misura_stelle(a, O.rumore_pixel(a)), C.misura_stelle(dc, O.rumore_pixel(a))
+        m0 = O.statistiche(a)[0]
+        fl = np.nansum(dc - m0) / np.nansum(a - m0)
+        v(f1.get("n", 0) > 0 and f1["fwhm_px"] < 0.9 * f0["fwhm_px"] and abs(fl - 1) < 0.03,
+          f"deconvoluzione: FWHM {f0.get('fwhm_px', 0):.2f} -> {f1.get('fwhm_px', 0):.2f} px, flusso x{fl:.3f}")
+        v("saspro" not in S.STRUMENTI, "solo strumenti gratuiti (niente Seti Astro Suite Pro)")
         # --- radio 4D e cubo
         h4 = fits.Header()
         w4 = WCS(naxis=4)
