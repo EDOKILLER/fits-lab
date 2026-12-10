@@ -3,7 +3,7 @@
 # Crea l'eseguibile "FITSLab" per Ubuntu, lo prova (autotest) e lo installa
 # con l'icona nel menu e sulla Scrivania.
 #
-# Uso:  cd ~/Claude/Astropy/programma_fitslab/versione_1.2
+# Uso:  cd ~/Claude/Astropy/programma_fitslab/versione_1.3
 #       bash crea_eseguibile_ubuntu.sh
 #
 # © 2026 Edoardo Battistel - FITS Lab

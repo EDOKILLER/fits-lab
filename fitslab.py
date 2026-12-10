@@ -344,10 +344,17 @@ class FitsLab(tk.Tk if tk else object):
         self.lbl_coord = ttk.Label(stato, text="")
         self.lbl_coord.pack(side="right", padx=12)
 
-        self.pw = ttk.PanedWindow(self, orient="horizontal")
-        self.pw.pack(fill="both", expand=True)
-        immagini = ttk.Frame(self.pw)
-        self.pw.add(immagini, weight=4)
+        # pannello a larghezza FISSA (frazione della finestra) e immagini nel resto:
+        # il pannello non può più allargarsi da solo e coprire le immagini
+        self.corpo = ttk.Frame(self)
+        self.corpo.pack(fill="both", expand=True)
+        self.cont_pannello = ttk.Frame(self.corpo, width=400)
+        self.cont_pannello.pack_propagate(False)
+        self.maniglia = tk.Frame(self.corpo, width=max(6, int(7 * self.scala)), cursor="sb_h_double_arrow",
+                                 bg="#9aa")
+        self.maniglia.bind("<B1-Motion>", self._trascina_divisore)
+        self.maniglia.bind("<ButtonRelease-1>", lambda e: C.salva_impostazioni(self.imp))
+        immagini = ttk.Frame(self.corpo)
         immagini.columnconfigure(0, weight=1)
         immagini.columnconfigure(1, weight=1)
         immagini.rowconfigure(1, weight=1)
@@ -373,10 +380,12 @@ class FitsLab(tk.Tk if tk else object):
             cv.bind("<MouseWheel>", self._rotella)
             cv.bind("<Button-4>", lambda e: self._rotella(e, 1))
             cv.bind("<Button-5>", lambda e: self._rotella(e, -1))
-        self.pannello = ttk.Notebook(self.pw)
+        self.pannello = ttk.Notebook(self.cont_pannello)
+        self.pannello.pack(fill="both", expand=True)
         self._pannello()
-        if self.imp.get("pannello", True):
-            self.pw.add(self.pannello, weight=1)
+        self._immagini = immagini
+        self._disponi()
+        self.bind("<Configure>", self._ridimensiona, add="+")
         self.bind("<F9>", lambda e: self.mostra_pannello())
         self.bind("<Control-z>", lambda e: self.elimina_passo(len(self.passi) - 1) if self.passi else None)
         self.bind("<Control-o>", lambda e: self.chiedi_apri())
@@ -387,12 +396,10 @@ class FitsLab(tk.Tk if tk else object):
 
     def _dopo_costruzione(self, tentativi=20):
         try:
-            w = self.winfo_width()
-            if w < 800 and tentativi > 0:
+            if self.winfo_width() < 800 and tentativi > 0:
                 self.after(150, lambda: self._dopo_costruzione(tentativi - 1))
                 return
-            if str(self.pannello) in [str(p) for p in self.pw.panes()]:
-                self.pw.sashpos(0, int(w * float(self.imp.get("divisore", 0.70))))
+            self._ridimensiona()
         except (tk.TclError, ValueError):
             pass
         if self.a0 is not None:
@@ -451,13 +458,39 @@ class FitsLab(tk.Tk if tk else object):
         m.add_cascade(label=self.t("menu_help"), menu=ma)
         self.config(menu=m)
 
+    def _disponi(self):
+        for w in (self.cont_pannello, self.maniglia, self._immagini):
+            w.pack_forget()
+        if self.imp.get("pannello", True):
+            self.cont_pannello.pack(side="right", fill="y")
+            self.maniglia.pack(side="right", fill="y")
+        self._immagini.pack(side="left", fill="both", expand=True)
+        self._ridimensiona()
+
+    def _ridimensiona(self, e=None):
+        if e is not None and e.widget is not self:
+            return
+        try:
+            w = self.winfo_width()
+        except tk.TclError:
+            return
+        if w < 200:
+            return
+        frazione = float(self.imp.get("pannello_frazione", 0.32))
+        frazione = min(0.6, max(0.18, frazione))
+        larg = int(w * frazione)
+        if abs(int(self.cont_pannello.cget("width")) - larg) > 2:
+            self.cont_pannello.configure(width=larg)
+
+    def _trascina_divisore(self, e):
+        w = max(1, self.winfo_width())
+        x = e.x_root - self.winfo_rootx()
+        self.imp["pannello_frazione"] = round(min(0.6, max(0.18, 1 - x / w)), 3)
+        self._ridimensiona()
+
     def mostra_pannello(self):
-        if str(self.pannello) in [str(p) for p in self.pw.panes()]:
-            self.pw.forget(self.pannello)
-            self.imp["pannello"] = False
-        else:
-            self.pw.add(self.pannello, weight=1)
-            self.imp["pannello"] = True
+        self.imp["pannello"] = not self.imp.get("pannello", True)
+        self._disponi()
         C.salva_impostazioni(self.imp)
         self.after(50, self.disegna)
 
@@ -1769,11 +1802,6 @@ class FitsLab(tk.Tk if tk else object):
         self.in_thread(lavoro, fatto, testo=self.t("saving"))
 
     def esci(self):
-        try:
-            if str(self.pannello) in [str(p) for p in self.pw.panes()] and self.winfo_width() > 800:
-                self.imp["divisore"] = round(min(0.85, max(0.4, self.pw.sashpos(0) / self.winfo_width())), 3)
-        except tk.TclError:
-            pass
         C.salva_impostazioni(self.imp)
         self.destroy()
 
@@ -2064,6 +2092,12 @@ def autotest():
             r = O.applica_passo(rgb, dict(op="starnet", params={}), O.Contesto(O.Geometria(), dict(m)))
             v(r.shape == rgb.shape and np.allclose(np.nan_to_num(r), np.nan_to_num(rgb), rtol=1e-5, atol=1e-3),
               "StarNet2 su immagine a colori (cubo 3 x H x W)")
+            gx = np.where(np.isfinite(a), a, np.nanmedian(a)).astype(np.float32)
+            fondo_tolto = gx - 0.02 * np.arange(gx.shape[1])[None, :]
+            norm = (fondo_tolto - fondo_tolto.min()) / (fondo_tolto.max() - fondo_tolto.min())
+            r = E._stessa_scala(norm.astype(np.float32), gx)
+            v(abs(np.percentile(r, 99.9) - np.percentile(fondo_tolto, 99.9)) < 0.01 * np.percentile(fondo_tolto, 99.9),
+              "scala di GraXpert (uscita normalizzata 0-1) riportata ai valori originali")
             ric2 = C.ricetta_vuota(s)
             ric2["steps"] = [dict(op="graxpert_bg", params={}), dict(op="stretch", params={})]
             scr = C.elabora_e_salva(s, ric2, tmp / "uscita_esterni", ["science_fits", "png"], True, 1,
@@ -2083,6 +2117,11 @@ def autotest():
         app.apri(p, {})
         _aspetta(app, lambda: app.a0 is not None, 60)
         v(app.a0 is not None and app.v_sx.immagine is not None, "finestra: file aperto e mostrato")
+        app.update()
+        app.update_idletasks()
+        larghe = app.cv_sx.winfo_width() + app.cv_dx.winfo_width()
+        v(larghe > 0.5 * app.winfo_width(), f"finestra: le immagini occupano {larghe} px su {app.winfo_width()} "
+                                            f"(pannello {app.cont_pannello.winfo_width()} px)")
         app.scegli_op("stretch")
         _aspetta(app, lambda: app.anteprima is not None, 30)
         v(app.anteprima is not None, "finestra: anteprima dal vivo dello stiramento")

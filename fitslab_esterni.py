@@ -93,22 +93,38 @@ def _stesso_verso(out, inp):
     return out
 
 
-def _stessa_scala(out, inp):
-    """Se il programma ha normalizzato i valori (es. 0-1) li riporta alla scala
-    dell'ingresso confrontando i pixel del fondo (mediana e dispersione)."""
-    def stat(x):
-        v = O.campione(x if x.ndim == 2 else x.mean(axis=2))
-        if v.size < 100:
-            return None
-        lo, hi = np.percentile(v, [5, 60])
-        return float(np.median(v)), float(hi - lo)
-    so, si = stat(out), stat(inp)
-    if not so or not si or so[1] <= 0 or si[1] <= 0:
+def _stessa_scala(out, inp, metodo="regressione"):
+    """Riporta i valori alla scala dell'ingresso se il programma li ha normalizzati.
+    GraXpert scrive (dati - min) / (max - min): out = a·in + b quasi ovunque (il fondo
+    tolto è liscio), quindi a e b si stimano con una retta sui pixel e si invertono
+    (provato il 15/11 su un drizzle WFPC2 vero: a = 0,048, b = 0,0157).
+    Per StarNet (le stelle spariscono, la retta non vale) si confronta il fondo."""
+    x = inp if inp.ndim == 2 else inp.mean(axis=2)
+    y = out if out.ndim == 2 else out.mean(axis=2)
+    ok = np.isfinite(x) & np.isfinite(y)
+    if ok.sum() < 100:
         return out
-    k = si[1] / so[1]
-    if 0.8 < k < 1.25 and abs(so[0] - si[0]) < 0.25 * si[1] + 1e-12:
+    passo = max(1, int(np.sqrt(ok.sum() / 400_000)))
+    xs = x[::passo, ::passo][ok[::passo, ::passo]].astype(np.float64)
+    ys = y[::passo, ::passo][ok[::passo, ::passo]].astype(np.float64)
+    if metodo == "regressione":
+        vx = xs.var()
+        if vx <= 0:
+            return out
+        a = float(((xs - xs.mean()) * (ys - ys.mean())).mean() / vx)
+        b = float(ys.mean() - a * xs.mean())
+        if a <= 0 or (abs(a - 1) < 0.02 and abs(b) < 0.02 * xs.std()):
+            return out
+        return ((out - b) / a).astype(DTYPE)
+    mi, mo = np.median(xs), np.median(ys)
+    si = 1.4826 * np.median(np.abs(xs - mi))
+    so = 1.4826 * np.median(np.abs(ys - mo))
+    if si <= 0 or so <= 0:
         return out
-    return ((out - so[0]) * k + si[0]).astype(DTYPE)
+    k = si / so
+    if 0.8 < k < 1.25 and abs(mo - mi) < 0.5 * si:
+        return out
+    return ((out - mo) * k + mi).astype(DTYPE)
 
 
 class OperazioneEsterna(O.Operazione):
@@ -172,7 +188,7 @@ class OperazioneEsterna(O.Operazione):
             out = _leggi(percorso, a.shape)
         out = _stesso_verso(out, pieno)
         if ctx.lineare:
-            out = _stessa_scala(out, pieno)
+            out = _stessa_scala(out, pieno, "fondo" if self.id == "starnet" else "regressione")
         out = out.astype(DTYPE)
         out[nan] = np.nan
         _scrivi_statistiche(controllo, pieno, out)
